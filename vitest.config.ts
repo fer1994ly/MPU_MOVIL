@@ -13,6 +13,10 @@ export default defineConfig({
   },
   test: {
     passWithNoTests: true,
-    include: ['packages/*/src/**/*.test.ts', 'packages/*/test/**/*.test.ts'],
+    include: [
+      'packages/*/src/**/*.test.ts',
+      'packages/*/test/**/*.test.ts',
+      'examples/*/src/**/*.test.ts',
+    ],
   },
 });

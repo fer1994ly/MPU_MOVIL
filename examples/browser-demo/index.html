@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mpu-movil demo</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #10131a; color: #e8ecf4; }
+      h1 { font-size: 1.1rem; margin: 0 0 12px; }
+      .row { display: flex; gap: 8px; margin-bottom: 12px; }
+      input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #3a4256; background: #1a2030; color: inherit; font-size: 1rem; min-width: 0; }
+      button { padding: 10px 16px; border-radius: 6px; border: 0; background: #3b82f6; color: white; font-size: 1rem; }
+      button:disabled { background: #3a4256; }
+      #status { font-size: 0.85rem; opacity: 0.8; margin-bottom: 8px; }
+      #readout { font-family: ui-monospace, monospace; font-size: 1.05rem; line-height: 1.5; }
+      .scene { perspective: 600px; height: 260px; display: flex; align-items: center; justify-content: center; }
+      .tilt { transform-style: preserve-3d; transform: rotateX(-20deg); }
+      #cube { position: relative; width: 120px; height: 120px; transform-style: preserve-3d; }
+      .face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; border: 2px solid #0b0e14; opacity: 0.92; backface-visibility: visible; }
+      .screen { background: #2563eb; transform: rotateX(90deg) translateZ(60px); }
+      .back   { background: #475569; transform: rotateX(-90deg) translateZ(60px); }
+      .top    { background: #16a34a; transform: rotateY(180deg) translateZ(60px); }
+      .bottom { background: #b45309; transform: translateZ(60px); }
+      .right  { background: #dc2626; transform: rotateY(90deg) translateZ(60px); }
+      .left   { background: #7c3aed; transform: rotateY(-90deg) translateZ(60px); }
+    </style>
+  </head>
+  <body>
+    <h1>mpu-movil: phone orientation demo</h1>
+    <div class="row">
+      <input id="url" type="text" inputmode="url" aria-label="Server URL" />
+      <button id="start">Start</button>
+      <button id="calibrate" disabled>Calibrate</button>
+    </div>
+    <div id="status">Idle. Tap Start to grant sensor access.</div>
+    <div class="scene">
+      <div class="tilt">
+        <div id="cube">
+          <div class="face screen">SCREEN</div>
+          <div class="face back">BACK</div>
+          <div class="face top">TOP (forward)</div>
+          <div class="face bottom">BOTTOM</div>
+          <div class="face right">RIGHT</div>
+          <div class="face left">LEFT</div>
+        </div>
+      </div>
+    </div>
+    <pre id="readout">yaw    --
+pitch  --
+roll   --</pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
