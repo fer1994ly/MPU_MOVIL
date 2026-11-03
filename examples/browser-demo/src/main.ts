@@ -1,6 +1,7 @@
 import { toEuler } from '@mpu-movil/core';
 import { PermissionDeniedError, createBrowserTracker, type PoseTracker } from '@mpu-movil/client';
 import { quaternionToMatrix3d } from './cube';
+import { renderPhoneQr } from './qr';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const urlInput = $<HTMLInputElement>('url');
@@ -9,6 +10,8 @@ const calibrateButton = $<HTMLButtonElement>('calibrate');
 const statusEl = $('status');
 const readout = $('readout');
 const cube = $('cube');
+
+void renderPhoneQr($('qr')).catch((error) => console.error('QR render failed', error));
 
 // Vite proxies /pose to the Node server, so the phone only talks to this origin over WSS.
 urlInput.value = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/pose`;
