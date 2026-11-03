@@ -29,7 +29,7 @@ Consumers want phone orientation/motion on a server without implementing sensor 
 ## Tasks
 - [x] T1 Monorepo scaffold (npm workspaces, tsconfig base, tsup, vitest) — route: delegated
 - [x] T2 core: Vector3/Quaternion math + tests — route: delegated
-- [ ] T3 core: ports + PoseFrame protocol + validation + JSON/Binary codecs — route: delegated
+- [x] T3 core: ports + PoseFrame protocol + validation + JSON/Binary codecs — route: delegated
 - [ ] T4 client: Madgwick + Complementary filters — route: delegated
 - [ ] T5 client: ZuptMotionEstimator — route: delegated
 - [ ] T6 client: browser sensor providers — route: delegated
