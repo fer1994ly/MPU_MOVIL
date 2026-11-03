@@ -30,11 +30,11 @@ Consumers want phone orientation/motion on a server without implementing sensor 
 - [x] T1 Monorepo scaffold (npm workspaces, tsconfig base, tsup, vitest) — route: delegated
 - [x] T2 core: Vector3/Quaternion math + tests — route: delegated
 - [x] T3 core: ports + PoseFrame protocol + validation + JSON/Binary codecs — route: delegated
-- [ ] T3b core: codec hardening from review advisories (float32 overflow check in BinaryCodec, lone-surrogate deviceId, fatal UTF-8 decode in JsonCodec) — route: delegated
-- [ ] T4 client: Madgwick + Complementary filters — route: delegated
-- [ ] T5 client: ZuptMotionEstimator — route: delegated
-- [ ] T6 client: browser sensor providers — route: delegated
-- [ ] T7 client: PoseTracker + WebSocket transport + factory — route: delegated
+- [x] T3b core: codec hardening from review advisories (float32 overflow check in BinaryCodec, lone-surrogate deviceId, fatal UTF-8 decode in JsonCodec) — route: delegated
+- [x] T4 client: Madgwick + Complementary filters — route: delegated
+- [x] T5 client: ZuptMotionEstimator — route: delegated
+- [x] T6 client: browser sensor providers — route: delegated
+- [x] T7 client: PoseTracker + WebSocket transport + factory — route: delegated
 - [ ] T8 server: PoseServer + Pose read-model + ws transport — route: delegated
 - [ ] T9 Integration test client→server — route: delegated
 - [ ] T10 Examples + README — route: delegated
@@ -49,8 +49,13 @@ Route evidence: every task touches 2+ non-trivial files → writer trigger → d
 - T1 0864aef chore: scaffold npm workspaces monorepo
 - T2 170a402 feat(core): add vector and quaternion math (25 tests)
 - T3 29cde62 feat(core): add ports, pose frame protocol and codecs (30 tests; 55 total)
+- T3b 61dc417 fix(core): harden binary and json codecs (3 tests; 58 core)
+- T4 bd420fd feat(client): add madgwick and complementary filters (16 tests)
+- T5 8fef2b3 feat(client): add zupt motion estimator (10 tests)
+- T6 9379d11 feat(client): add devicemotion and generic sensor providers (14 tests)
+- T7 36c6b00 feat(client): add pose tracker, websocket transport and browser factory (26 tests; 124 total)
 
 - Review slice 1 (0864aef..84b3ad5): medium, granted, reliability lens → approved, acknowledged (authority burned). Reviewed boundary = 84b3ad5. Advisories → T3b.
 
 ## Next step
-T4 (client Madgwick + Complementary filters).
+T8 (server PoseServer + Pose read-model + ws transport).
