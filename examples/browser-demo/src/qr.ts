@@ -4,6 +4,9 @@ declare const __LAN_ADDRESSES__: string[];
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
+/** True when the page is opened on the machine running the servers (not on the phone). */
+export const isHostMachine = (): boolean => LOCAL_HOSTS.has(location.hostname);
+
 /** URLs a phone on the same network can open, built from this page's protocol and port. */
 export function phoneUrls(loc: Pick<Location, 'protocol' | 'port'>, addresses: string[]): string[] {
   const port = loc.port ? `:${loc.port}` : '';
@@ -15,7 +18,7 @@ export function phoneUrls(loc: Pick<Location, 'protocol' | 'port'>, addresses: s
  * On the phone itself (non-local hostname) it stays hidden: there is nothing to scan.
  */
 export async function renderPhoneQr(container: HTMLElement): Promise<void> {
-  if (!LOCAL_HOSTS.has(location.hostname)) return;
+  if (!isHostMachine()) return;
   const urls = phoneUrls(location, typeof __LAN_ADDRESSES__ === 'undefined' ? [] : __LAN_ADDRESSES__);
   const [primary] = urls;
   if (!primary) {

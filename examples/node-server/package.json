@@ -6,5 +6,5 @@
   "scripts": {
     "start": "node --experimental-strip-types src/index.ts"
   },
-  "dependencies": { "@mpu-movil/server": "*" }
+  "dependencies": { "@mpu-movil/server": "*", "ws": "^8.18.0" }
 }

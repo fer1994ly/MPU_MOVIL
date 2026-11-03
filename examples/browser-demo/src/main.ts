@@ -1,7 +1,8 @@
 import { toEuler } from '@mpu-movil/core';
 import { PermissionDeniedError, createBrowserTracker, type PoseTracker } from '@mpu-movil/client';
 import { quaternionToMatrix3d } from './cube';
-import { renderPhoneQr } from './qr';
+import { isHostMachine, renderPhoneQr } from './qr';
+import { connectViewer } from './viewer';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const urlInput = $<HTMLInputElement>('url');
@@ -12,6 +13,23 @@ const readout = $('readout');
 const cube = $('cube');
 
 void renderPhoneQr($('qr')).catch((error) => console.error('QR render failed', error));
+
+// On the PC the page is a viewer: it mirrors whatever the phone sends to the server.
+// On the phone it is the sensor client (Start / Calibrate).
+if (isHostMachine()) {
+  $('controls').hidden = true;
+  statusEl.textContent = 'Viewer: waiting for the phone...';
+  connectViewer(
+    (pose) => {
+      const { yaw, pitch, roll } = pose.euler;
+      const f = (v: number): string => v.toFixed(1).padStart(7);
+      readout.textContent =
+        `yaw   ${f(yaw)}\npitch ${f(pitch)}\nroll  ${f(roll)}\n${pose.stationary ? 'still' : 'moving'}  (${pose.deviceId.slice(0, 8)})`;
+      cube.style.transform = quaternionToMatrix3d(pose.orientation);
+    },
+    (status) => (statusEl.textContent = status),
+  );
+}
 
 // Vite proxies /pose to the Node server, so the phone only talks to this origin over WSS.
 urlInput.value = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/pose`;
