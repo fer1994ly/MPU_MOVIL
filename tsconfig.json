@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@mpu-movil/core": ["packages/core/src/index.ts"],
+      "@mpu-movil/client": ["packages/client/src/index.ts"],
+      "@mpu-movil/server": ["packages/server/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src", "packages/*/test", "examples/*/src"]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@mpu-movil/server",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": { "build": "tsup" },
+  "dependencies": { "@mpu-movil/core": "*", "ws": "^8.18.0" },
+  "devDependencies": { "@types/ws": "^8.5.12" },
+  "sideEffects": false
+}
