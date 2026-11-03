@@ -25,6 +25,7 @@ server.on('pose', (pose) => {
       deviceId: pose.deviceId,
       q: [x, y, z, w],
       euler: pose.euler,
+      disp: [pose.displacement.x, pose.displacement.y, pose.displacement.z],
       stationary: pose.stationary,
     });
     for (const client of viewers.clients) if (client.readyState === WebSocket.OPEN) client.send(message);
