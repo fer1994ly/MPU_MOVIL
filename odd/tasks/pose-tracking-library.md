@@ -63,5 +63,7 @@ Route evidence: every task touches 2+ non-trivial files → writer trigger → d
 
 - Review slice 2 (84b3ad5..d83a6c0): medium, consent declined by user (candidate-scoped). Verification of record: writer self-check (124 tests, build, typecheck) + parent spot check npm test 124 passed. Next base = d83a6c0.
 
+- Review slice 3 (109a63a..90a9582): medium, consent declined by user. Verification of record: writer self-check (177 tests, build, typecheck, demo build) + parent spot check npm test 177 passed.
+
 ## Next step
-All tasks done. Pending: review of slice d83a6c0..HEAD (T8-T10) if desired; delivery/PR decisions are the user's.
+All tasks done. Pending (user decisions): real-phone manual test of browser demo; push/PR.
