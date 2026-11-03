@@ -26,12 +26,30 @@ const FLOAT_COUNT = 13;
 const MAX_ID_BYTES = 0xffff;
 const STATIONARY_FLAG = 1;
 
+/** True when the string has no lone UTF-16 surrogates (which UTF-8 cannot round-trip). */
+function isWellFormedString(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const next = s.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export class BinaryCodec implements FrameCodec {
   private readonly encoder = new TextEncoder();
   private readonly decoder = new TextDecoder('utf-8', { fatal: true });
 
   encode(frame: PoseFrame): Uint8Array {
     const f = validatePoseFrame(frame);
+    if (!isWellFormedString(f.deviceId)) {
+      throw new InvalidFrameError('Invalid frame: "deviceId" contains lone UTF-16 surrogates');
+    }
     const id = this.encoder.encode(f.deviceId);
     if (id.byteLength > MAX_ID_BYTES) {
       throw new InvalidFrameError('Invalid frame: "deviceId" exceeds 65535 UTF-8 bytes');
@@ -42,7 +60,12 @@ export class BinaryCodec implements FrameCodec {
     view.setUint8(1, f.stationary ? STATIONARY_FLAG : 0);
     view.setUint32(2, f.seq, true);
     view.setFloat64(6, f.t, true);
-    [...f.q, ...f.linAcc, ...f.vel, ...f.disp].forEach((n, i) => view.setFloat32(14 + i * 4, n, true));
+    [...f.q, ...f.linAcc, ...f.vel, ...f.disp].forEach((n, i) => {
+      if (!Number.isFinite(Math.fround(n))) {
+        throw new InvalidFrameError('Invalid frame: value overflows float32 range');
+      }
+      view.setFloat32(14 + i * 4, n, true);
+    });
     view.setUint16(HEADER_BYTES, id.byteLength, true);
     out.set(id, HEADER_BYTES + 2);
     return out;

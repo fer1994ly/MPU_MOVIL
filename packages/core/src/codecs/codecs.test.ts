@@ -104,3 +104,25 @@ describe('BinaryCodec', () => {
     expect(() => codec.encode(frame({ seq: -1 }))).toThrow(InvalidFrameError);
   });
 });
+
+describe('codec hardening', () => {
+  it('BinaryCodec rejects finite values that overflow float32', () => {
+    const codec = new BinaryCodec();
+    expect(() => codec.encode(frame({ linAcc: [1e39, 0, 0] }))).toThrow(InvalidFrameError);
+    expect(() => codec.encode(frame({ disp: [0, -1e300, 0] }))).toThrow(InvalidFrameError);
+  });
+
+  it('BinaryCodec rejects a deviceId with lone surrogates', () => {
+    const codec = new BinaryCodec();
+    expect(() => codec.encode(frame({ deviceId: 'bad\ud800id' }))).toThrow(InvalidFrameError);
+    expect(codec.decode(codec.encode(frame({ deviceId: 'ok-😀' }))).deviceId).toBe('ok-😀');
+  });
+
+  it('JsonCodec maps invalid UTF-8 bytes to InvalidFrameError', () => {
+    const codec = new JsonCodec();
+    const bytes = new TextEncoder().encode(codec.encode(frame({ deviceId: 'abc' })) as string);
+    const at = bytes.indexOf(0x62); // 'b' inside the deviceId value
+    bytes[at] = 0xff;
+    expect(() => codec.decode(bytes)).toThrow(InvalidFrameError);
+  });
+});
