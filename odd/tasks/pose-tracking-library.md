@@ -45,7 +45,9 @@ Route evidence: every task touches 2+ non-trivial files → writer trigger → d
 - Integration test: fake provider scripted rotation → server Pose with matching euler/forward.
 
 ## Progress / Evidence
-(none yet)
+- T1 0864aef chore: scaffold npm workspaces monorepo
+- T2 170a402 feat(core): add vector and quaternion math (25 tests)
+- T3 29cde62 feat(core): add ports, pose frame protocol and codecs (30 tests; 55 total)
 
 ## Next step
-T1–T3 (core foundation).
+T4 (client Madgwick + Complementary filters).
