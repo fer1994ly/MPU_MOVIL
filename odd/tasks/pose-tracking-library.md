@@ -57,5 +57,7 @@ Route evidence: every task touches 2+ non-trivial files → writer trigger → d
 
 - Review slice 1 (0864aef..84b3ad5): medium, granted, reliability lens → approved, acknowledged (authority burned). Reviewed boundary = 84b3ad5. Advisories → T3b.
 
+- Review slice 2 (84b3ad5..d83a6c0): medium, consent declined by user (candidate-scoped). Verification of record: writer self-check (124 tests, build, typecheck) + parent spot check npm test 124 passed. Next base = d83a6c0.
+
 ## Next step
 T8 (server PoseServer + Pose read-model + ws transport).
