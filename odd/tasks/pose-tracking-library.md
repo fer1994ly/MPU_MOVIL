@@ -36,7 +36,7 @@ Consumers want phone orientation/motion on a server without implementing sensor 
 - [ ] T7 client: PoseTracker + WebSocket transport + factory — route: delegated
 - [ ] T8 server: PoseServer + Pose read-model + ws transport — route: delegated
 - [ ] T9 Integration test client→server — route: delegated
-- [x] T10 Examples + README — route: delegated
+- [ ] T10 Examples + README — route: delegated
 
 Route evidence: every task touches 2+ non-trivial files → writer trigger → delegated writer.
 
