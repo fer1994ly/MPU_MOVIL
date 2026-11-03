@@ -35,9 +35,9 @@ Consumers want phone orientation/motion on a server without implementing sensor 
 - [x] T5 client: ZuptMotionEstimator — route: delegated
 - [x] T6 client: browser sensor providers — route: delegated
 - [x] T7 client: PoseTracker + WebSocket transport + factory — route: delegated
-- [ ] T8 server: PoseServer + Pose read-model + ws transport — route: delegated
-- [ ] T9 Integration test client→server — route: delegated
-- [ ] T10 Examples + README — route: delegated
+- [x] T8 server: PoseServer + Pose read-model + ws transport — route: delegated
+- [x] T9 Integration test client→server — route: delegated
+- [x] T10 Examples + README — route: delegated
 
 Route evidence: every task touches 2+ non-trivial files → writer trigger → delegated writer.
 
@@ -55,9 +55,13 @@ Route evidence: every task touches 2+ non-trivial files → writer trigger → d
 - T6 9379d11 feat(client): add devicemotion and generic sensor providers (14 tests)
 - T7 36c6b00 feat(client): add pose tracker, websocket transport and browser factory (26 tests; 124 total)
 
+- T8 6541cad feat(server): add pose server, pose read-model and ws transport (45 tests; 169 total)
+- T9 6ee6329 test: add client-server integration tests (5 tests; mutation check: reversed gyro makes 4/5 fail)
+- T10 4ed2971 docs: add examples and readme (3 cube-matrix tests; 177 total; browser-demo build OK; node-server smoke-run OK)
+
 - Review slice 1 (0864aef..84b3ad5): medium, granted, reliability lens → approved, acknowledged (authority burned). Reviewed boundary = 84b3ad5. Advisories → T3b.
 
 - Review slice 2 (84b3ad5..d83a6c0): medium, consent declined by user (candidate-scoped). Verification of record: writer self-check (124 tests, build, typecheck) + parent spot check npm test 124 passed. Next base = d83a6c0.
 
 ## Next step
-T8 (server PoseServer + Pose read-model + ws transport).
+All tasks done. Pending: review of slice d83a6c0..HEAD (T8-T10) if desired; delivery/PR decisions are the user's.
