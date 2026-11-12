@@ -75,7 +75,7 @@ Client (`@mpu-movil/client`)
 | `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`. |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
-| `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. |
+| `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. `GenericSensorProvider` also reads an optional `Magnetometer` (see below). |
 | `WebSocketClientTransport` | Reconnecting `ClientTransport`. |
 
 Server (`@mpu-movil/server`)
@@ -116,6 +116,16 @@ new PoseTracker({ provider: new MyProvider(), filter: new MyFilter(),
 ```
 
 Custom transports implement `ClientTransport` (client) or `ServerTransport` / `ServerConnection` (server); custom wire formats implement `FrameCodec` (`encode`, and a `decode` that throws `InvalidFrameError` on bad input).
+
+## Magnetometer (optional, better yaw)
+
+`MadgwickFilter` uses a magnetometer reading (`ImuSample.mag`, any unit, direction only) to anchor yaw to magnetic north. `GenericSensorProvider` creates a `Magnetometer` automatically when the browser exposes one and attaches the latest reading (microtesla) to each sample.
+
+- **Chrome (Android):** `Magnetometer` is hidden behind a flag. Open `chrome://flags/#enable-generic-sensor-extra-classes`, enable it and relaunch. Without the flag the class does not exist and tracking runs in 6DOF mode.
+- **Optional by design:** if the class is missing, permission is denied, the constructor throws or the sensor reports an error, tracking continues and samples simply omit `mag` (errors go to the provider's `onError`).
+- **Opt out:** `new GenericSensorProvider({ magnetometer: false })`; or inject your own constructor with `magnetometer: MyMagnetometer`.
+- **`DeviceMotionProvider` has no magnetometer.** `DeviceMotionEvent` exposes none (so iOS Safari and the DeviceMotion fallback always run in 6DOF mode with relative yaw).
+- **Calibration and interference:** magnetometers are disturbed by metal and electronics nearby; move the phone in a figure-8 if the heading looks off. `ComplementaryFilter` is 6DOF only and ignores `mag`.
 
 ## Coordinate frames and units
 

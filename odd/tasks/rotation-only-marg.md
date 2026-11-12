@@ -27,7 +27,7 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
 - [x] T1 Remove displacement/motion estimation end to end (core, client, server, demo, README).
 - [x] T2 Madgwick MARG update using `mag` when present (tests: yaw converges to magnetic heading,
       6DOF behavior unchanged without mag).
-- [ ] T3 Optional magnetometer in `GenericSensorProvider` + README notes (tests: samples carry `mag`
+- [x] T3 Optional magnetometer in `GenericSensorProvider` + README notes (tests: samples carry `mag`
       when sensor exists; provider works when it is absent or fails to start).
 
 ## Acceptance criteria
@@ -58,4 +58,9 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   north, full orientation convergence, heading seed from mag, gyro-bias yaw drift rejection). GREEN after
   implementing the MARG gradient step (+ heading seed on init). World frame with mag: +Y = magnetic north.
   `npm test`: 19 files, 179 tests passed. `npm run typecheck`: clean. README yaw/frames notes updated.
-  Next: T3.
+  Commit edd88a4.
+- T3 done: RED observed in providers.test.ts "GenericSensorProvider magnetometer" (5 failing: mag attached to
+  samples, constructor throws, error event drops mag, start() throws, null-axis reading). GREEN after adding
+  the optional Magnetometer (`magnetometer?: SensorConstructor | false` option, best-effort start). README
+  documents MARG, Chrome flag `#enable-generic-sensor-extra-classes`, and DeviceMotion having no mag.
+  `npm test`: 19 files, 187 tests passed. `npm run typecheck`: clean. All tasks complete.

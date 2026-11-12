@@ -158,6 +158,7 @@ class FakeSensor {
 }
 class FakeAccelerometer extends FakeSensor {}
 class FakeGyroscope extends FakeSensor {}
+class FakeMagnetometer extends FakeSensor {}
 
 describe('GenericSensorProvider', () => {
   const setup = (extra: Record<string, unknown> = {}) => {
@@ -218,6 +219,131 @@ describe('GenericSensorProvider', () => {
   it('start() rejects when the sensors are unsupported', async () => {
     const provider = new GenericSensorProvider({ accelerometer: undefined, gyroscope: undefined });
     await expect(provider.start()).rejects.toThrow(/not supported/i);
+  });
+});
+
+describe('GenericSensorProvider magnetometer', () => {
+  const setup = (extra: Record<string, unknown> = {}) => {
+    FakeSensor.instances = [];
+    const provider = new GenericSensorProvider({
+      accelerometer: FakeAccelerometer,
+      gyroscope: FakeGyroscope,
+      magnetometer: FakeMagnetometer,
+      ...extra,
+    });
+    const samples: ImuSample[] = [];
+    provider.onSample((s) => samples.push(s));
+    const find = <T extends FakeSensor>(C: new (...a: never[]) => T) =>
+      FakeSensor.instances.find((s) => s instanceof C)!;
+    return {
+      provider,
+      samples,
+      accel: () => find(FakeAccelerometer),
+      gyro: () => find(FakeGyroscope),
+      mag: () => find(FakeMagnetometer),
+    };
+  };
+  const tick = (h: ReturnType<typeof setup>, t: number) => {
+    h.gyro().reading(0.1, 0.2, 0.3, t);
+    h.accel().reading(0, 0, 9.8, t);
+  };
+
+  it('starts the magnetometer with the frequency and attaches the latest reading (microtesla) to samples', async () => {
+    const h = setup({ frequency: 40 });
+    await h.provider.start();
+    expect(h.mag().options.frequency).toBe(40);
+    expect(h.mag().started).toBe(true);
+    h.mag().reading(10, -20, 30, 99);
+    tick(h, 100);
+    expect(h.samples[0]).toEqual({
+      t: 100,
+      accel: { x: 0, y: 0, z: 9.8 },
+      gyro: { x: 0.1, y: 0.2, z: 0.3 },
+      mag: { x: 10, y: -20, z: 30 },
+    });
+    h.mag().reading(1, 2, 3, 109);
+    tick(h, 110);
+    expect(h.samples[1]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+    h.provider.stop();
+    expect(h.mag().started).toBe(false);
+  });
+
+  it('does not wait for the magnetometer: samples omit mag until it has a reading', async () => {
+    const h = setup();
+    await h.provider.start();
+    tick(h, 100);
+    expect(h.samples).toHaveLength(1);
+    expect('mag' in h.samples[0]!).toBe(false);
+  });
+
+  it('works when no Magnetometer class exists', async () => {
+    const h = setup({ magnetometer: undefined });
+    await h.provider.start();
+    tick(h, 100);
+    expect(h.samples).toHaveLength(1);
+    expect('mag' in h.samples[0]!).toBe(false);
+  });
+
+  it('can be disabled even when the class exists', async () => {
+    const h = setup({ magnetometer: false });
+    await h.provider.start();
+    expect(FakeSensor.instances.some((s) => s instanceof FakeMagnetometer)).toBe(false);
+    tick(h, 100);
+    expect(h.samples).toHaveLength(1);
+  });
+
+  it('keeps tracking when the Magnetometer constructor throws (permission or feature policy)', async () => {
+    const onError = vi.fn();
+    const Throwing = class {
+      constructor() {
+        throw new Error('SecurityError');
+      }
+    };
+    const h = setup({ magnetometer: Throwing, onError });
+    await h.provider.start();
+    tick(h, 100);
+    expect(h.samples).toHaveLength(1);
+    expect('mag' in h.samples[0]!).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps tracking and drops mag after a magnetometer error event', async () => {
+    const onError = vi.fn();
+    const h = setup({ onError });
+    await h.provider.start();
+    h.mag().reading(10, 20, 30, 99);
+    tick(h, 100);
+    expect(h.samples[0]!.mag).toBeDefined();
+    const err = new Error('NotAllowedError');
+    h.mag().fail(err);
+    expect(onError).toHaveBeenCalledWith(err);
+    tick(h, 110);
+    expect(h.samples).toHaveLength(2);
+    expect('mag' in h.samples[1]!).toBe(false);
+  });
+
+  it('keeps tracking when starting the magnetometer throws', async () => {
+    const onError = vi.fn();
+    class FailingStart extends FakeMagnetometer {
+      override start(): void {
+        throw new Error('NotReadableError');
+      }
+    }
+    const h = setup({ magnetometer: FailingStart, onError });
+    await h.provider.start();
+    tick(h, 100);
+    expect(h.samples).toHaveLength(1);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a magnetometer reading with null axes', async () => {
+    const h = setup();
+    await h.provider.start();
+    h.mag().reading(1, 2, 3, 99);
+    Object.assign(h.mag(), { x: null });
+    h.mag().listeners.get('reading')?.forEach((l) => l());
+    tick(h, 100);
+    expect('mag' in h.samples[0]!).toBe(false);
   });
 });
 
