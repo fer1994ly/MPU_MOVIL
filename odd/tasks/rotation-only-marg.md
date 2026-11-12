@@ -38,6 +38,9 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
 - [x] T7 Magnetometer indicator in the demo: `PoseUpdate.magnetometer` (true when the sample carried a usable mag
       vector, shared `hasUsableMagnetometer` predicate) plus a three-state phone-side badge (not available / no data /
       active) derived by a tested pure module.
+- [x] T8 Remove magnetometer support (user decision: not important). Reverts T2, T3, T5, T6, T7 and drops
+      the unused `ImuSample.mag` field. Orientation is gyro + accelerometer (6DOF); yaw is relative and drifts.
+      T1 (no displacement) and T4 (protocol v2) stay.
 
 ## Acceptance criteria
 - No displacement/velocity/linear acceleration anywhere in public API, protocol, server or demo.
@@ -102,3 +105,6 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   module (same predicate as the filter), adding the flag to `pose` events, `examples/browser-demo/src/magnetometer.ts`
   (state derivation, 1 s window) and the badge in main.ts/index.html. PC viewer unchanged (flag is not on the wire).
   `npm test`: 20 files, 216 tests passed. `npm run typecheck`: clean. `npm run build`: ok.
+- T8 done: user decided magnetometer support is not important. Reverted 42bb76c, 90e2d0d, 826b009, e9bc145
+  and edd88a4 in one commit (pushed history kept, no rewrite) and removed the unused `ImuSample.mag` field.
+  Route: inline (mechanical git revert + 2 one-line edits).

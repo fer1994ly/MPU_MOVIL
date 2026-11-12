@@ -10,7 +10,6 @@ import {
   type SensorProvider,
   type TransportStatus,
 } from '@mpu-movil/core';
-import { hasUsableMagnetometer } from '../fusion/madgwick-filter';
 
 /** Thrown by `PoseTracker.start()` when the user/OS denies sensor access. */
 export class PermissionDeniedError extends Error {
@@ -26,11 +25,6 @@ export interface PoseUpdate {
   t: number;
   /** Orientation relative to the calibration reference (raw orientation until `calibrate()` is called). */
   orientation: Quaternion;
-  /**
-   * True when the processed sample carried a usable magnetometer vector (present, finite, non-zero),
-   * i.e. the heading was magnetically corrected (MARG). False means gyro + accelerometer only.
-   */
-  magnetometer: boolean;
 }
 
 export interface PoseTrackerDeps {
@@ -135,7 +129,7 @@ export class PoseTracker {
       const raw = this.deps.filter.update(sample);
       this.lastRaw = raw;
       const orientation = this.reference ? multiply(conjugate(this.reference), raw) : raw;
-      this.emit('pose', { t: sample.t, orientation, magnetometer: hasUsableMagnetometer(sample) });
+      this.emit('pose', { t: sample.t, orientation });
       this.maybeSend(sample.t, orientation);
     } catch (error) {
       this.emit('error', error);

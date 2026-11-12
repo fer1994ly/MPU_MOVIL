@@ -190,27 +190,4 @@ describe('PoseTracker', () => {
     expect(() => provider.push(sample(0))).not.toThrow();
     expect(errors).toHaveLength(1);
   });
-
-  describe('magnetometer flag', () => {
-    const run = async (s: ImuSample) => {
-      const { tracker, provider } = setup();
-      const poses: Array<{ magnetometer: boolean }> = [];
-      tracker.on('pose', (p) => poses.push(p));
-      await tracker.start();
-      provider.push(s);
-      return poses;
-    };
-
-    it('is true when the sample carries a usable mag vector', async () => {
-      expect(await run({ ...sample(1), mag: { x: 20, y: 0, z: -40 } })).toEqual([
-        expect.objectContaining({ magnetometer: true }),
-      ]);
-    });
-
-    it('is false when mag is absent, zero or non-finite', async () => {
-      expect((await run(sample(1)))[0]!.magnetometer).toBe(false);
-      expect((await run({ ...sample(1), mag: { x: 0, y: 0, z: 0 } }))[0]!.magnetometer).toBe(false);
-      expect((await run({ ...sample(1), mag: { x: NaN, y: 1, z: 0 } }))[0]!.magnetometer).toBe(false);
-    });
-  });
 });

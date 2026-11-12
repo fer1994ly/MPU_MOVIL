@@ -11,7 +11,7 @@ import {
   type Quaternion,
 } from '@mpu-movil/core';
 import { ComplementaryFilter } from './complementary-filter';
-import { MadgwickFilter, hasUsableMagnetometer } from './madgwick-filter';
+import { MadgwickFilter } from './madgwick-filter';
 
 const G = 9.80665;
 const DT = 10; // ms (100 Hz)
@@ -111,84 +111,5 @@ describe.each(factories)('%s', (_name, make) => {
     f.reset(seed);
     const q = f.update(sample(100)); // first sample after reset: keeps seed yaw
     expect(toEuler(q).yaw).toBeCloseTo(1, 2);
-  });
-});
-
-describe('MadgwickFilter MARG (gyro + accel + mag)', () => {
-  // Earth field in the world frame (Z up, +Y = magnetic north): horizontal part towards +Y, dipping down.
-  const B_WORLD = { x: 0, y: 20, z: -40 }; // microtesla
-  const magFor = (q: Quaternion) => rotateVector(conjugate(q), B_WORLD);
-  const marg = (i: number, truth: Quaternion, over: Partial<ImuSample> = {}): ImuSample =>
-    sample(i, { accel: accelFor(truth), mag: magFor(truth), ...over });
-  const yawOnly = (yaw: number) => fromEuler({ yaw, pitch: 0, roll: 0 });
-
-  it('pulls a wrong initial yaw towards magnetic north', () => {
-    const f = new MadgwickFilter({ initial: yawOnly(1) });
-    const truth = identity();
-    let q = f.update(marg(0, truth));
-    for (let i = 1; i < 3000; i++) q = f.update(marg(i, truth));
-    expect(Math.abs(toEuler(q).yaw)).toBeLessThan(0.05);
-  });
-
-  it('converges to a full tilted and rotated orientation', () => {
-    const truth = fromEuler({ yaw: -0.8, pitch: 0.4, roll: -0.3 });
-    const f = new MadgwickFilter({ initial: identity() });
-    let q = f.update(marg(0, truth));
-    for (let i = 1; i < 4000; i++) q = f.update(marg(i, truth));
-    expect(angleBetween(q, truth)).toBeLessThan(0.05);
-  });
-
-  it('seeds the heading from the magnetometer on the first sample', () => {
-    const truth = fromEuler({ yaw: 1.2, pitch: 0.2, roll: 0.1 });
-    const q = new MadgwickFilter().update(marg(0, truth));
-    expect(angleBetween(q, truth)).toBeLessThan(0.02);
-  });
-
-  it('rejects gyro-bias yaw drift that the 6DOF update cannot', () => {
-    const bias = { x: 0, y: 0, z: 0.05 }; // rad/s
-    const run = (withMag: boolean): number => {
-      const f = new MadgwickFilter();
-      const truth = identity();
-      let q = identity();
-      for (let i = 0; i < 6000; i++) {
-        const s = marg(i, truth, { gyro: bias });
-        if (!withMag) delete s.mag;
-        q = f.update(s);
-      }
-      return Math.abs(toEuler(q).yaw);
-    };
-    expect(run(false)).toBeGreaterThan(2); // 60 s x 0.05 rad/s = 3 rad of drift
-    expect(run(true)).toBeLessThan(0.3);
-  });
-
-  it('treats a zero magnetometer reading like no magnetometer', () => {
-    const a = new MadgwickFilter();
-    const b = new MadgwickFilter();
-    const truth = fromEuler({ yaw: 0.3, pitch: 0.2, roll: 0.1 });
-    for (let i = 0; i < 200; i++) {
-      const base = sample(i, { accel: accelFor(truth), gyro: { x: 0.01, y: -0.02, z: 0.03 } });
-      expect(a.update({ ...base, mag: { x: 0, y: 0, z: 0 } })).toEqual(b.update(base));
-    }
-  });
-
-  it('stays finite and unit-length with degenerate magnetometer input', () => {
-    const f = new MadgwickFilter();
-    const truth = identity();
-    const mags = [{ x: 0, y: 0, z: -40 }, { x: 1e-12, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 1e6, y: -1e6, z: 5 }];
-    mags.forEach((mag, i) => {
-      const q = f.update(sample(i, { accel: accelFor(truth), mag }));
-      expect(Number.isFinite(q.x + q.y + q.z + q.w)).toBe(true);
-      expect(norm(q)).toBeCloseTo(1, 6);
-    });
-  });
-});
-
-describe('hasUsableMagnetometer', () => {
-  it('accepts only present, finite, non-zero vectors', () => {
-    expect(hasUsableMagnetometer({ mag: { x: 1, y: 0, z: 0 } })).toBe(true);
-    expect(hasUsableMagnetometer({})).toBe(false);
-    expect(hasUsableMagnetometer({ mag: { x: 0, y: 0, z: 0 } })).toBe(false);
-    expect(hasUsableMagnetometer({ mag: { x: Infinity, y: 0, z: 0 } })).toBe(false);
-    expect(hasUsableMagnetometer({ mag: { x: NaN, y: 1, z: 1 } })).toBe(false);
   });
 });

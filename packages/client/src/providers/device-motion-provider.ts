@@ -31,8 +31,6 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
  *   (x right, y up the screen, z out of the screen).
  * - `rotationRate` is in deg/s and converted to rad/s with: alpha -> z, beta -> x, gamma -> y.
  * - Events lacking either reading (common on desktops) are skipped.
- * - There is no magnetometer here: `DeviceMotionEvent` exposes none, so samples never carry `mag` and
- *   orientation falls back to 6DOF (yaw drifts). Use `GenericSensorProvider` for magnetic heading.
  * - `t` is `event.timeStamp` (ms) or the fallback clock.
  */
 export class DeviceMotionProvider implements SensorProvider {

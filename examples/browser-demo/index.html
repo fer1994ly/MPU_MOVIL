@@ -16,12 +16,6 @@
       #qr canvas { border-radius: 4px; }
       #qr .alt { font-size: 0.8rem; opacity: 0.7; }
       #status { font-size: 0.85rem; opacity: 0.8; margin-bottom: 8px; }
-      #mag { display: inline-block; font-size: 0.8rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; margin-bottom: 4px; border: 1px solid transparent; }
-      #mag[data-state='unavailable'] { background: #2a2f3a; color: #9aa4b8; border-color: #3a4256; }
-      #mag[data-state='no-data'] { background: #3a2c0a; color: #fbbf24; border-color: #b45309; }
-      #mag[data-state='active'] { background: #0f2e1b; color: #4ade80; border-color: #16a34a; }
-      #mag-hint { font-size: 0.75rem; opacity: 0.7; margin-bottom: 8px; }
-      #mag-hint:empty { display: none; }
       #readout { font-family: ui-monospace, monospace; font-size: 1.05rem; line-height: 1.5; }
       .scene { perspective: 600px; height: 260px; display: flex; align-items: center; justify-content: center; }
       .tilt { transform-style: preserve-3d; transform: rotateX(-20deg); }
@@ -44,8 +38,6 @@
       <button id="calibrate" disabled>Calibrate</button>
     </div>
     <div id="status">Idle. Tap Start to grant sensor access.</div>
-    <div id="mag" data-state="unavailable" role="status">Magnetometer: not available</div>
-    <div id="mag-hint"></div>
     <div class="scene">
       <div class="tilt">
         <div id="cube">

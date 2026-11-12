@@ -62,7 +62,7 @@ import { createBrowserTracker } from '@mpu-movil/client';
 
 const tracker = createBrowserTracker({ url: 'wss://my-host/pose', codec: 'binary' });
 button.onclick = () => tracker.start(); // must run inside a user gesture (iOS)
-tracker.on('pose', ({ orientation, magnetometer }) => { /* local preview; magnetometer = heading is magnetically corrected */ });
+tracker.on('pose', ({ orientation }) => { /* local preview */ });
 tracker.calibrate(); // report orientation relative to "now"
 ```
 
@@ -75,7 +75,7 @@ Client (`@mpu-movil/client`)
 | `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`. |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
-| `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. `GenericSensorProvider` also reads an optional `Magnetometer` (see below). |
+| `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. |
 | `WebSocketClientTransport` | Reconnecting `ClientTransport`. |
 
 Server (`@mpu-movil/server`)
@@ -117,20 +117,9 @@ new PoseTracker({ provider: new MyProvider(), filter: new MyFilter(),
 
 Custom transports implement `ClientTransport` (client) or `ServerTransport` / `ServerConnection` (server); custom wire formats implement `FrameCodec` (`encode`, and a `decode` that throws `InvalidFrameError` on bad input).
 
-## Magnetometer (optional, better yaw)
-
-`MadgwickFilter` uses a magnetometer reading (`ImuSample.mag`, any unit, direction only) to anchor yaw to magnetic north. `GenericSensorProvider` creates a `Magnetometer` automatically when the browser exposes one and attaches the latest reading (microtesla) to each sample.
-
-- **Chrome (Android):** `Magnetometer` is hidden behind a flag. Open `chrome://flags/#enable-generic-sensor-extra-classes`, enable it and relaunch. Without the flag the class does not exist and tracking runs in 6DOF mode.
-- **Optional by design:** if the class is missing, permission is denied, the constructor throws or the sensor reports an error, tracking continues and samples simply omit `mag` (errors go to the provider's `onError`).
-- **Stale readings are dropped:** if the magnetometer stalls without an error event, its last reading is attached for at most `magnetometerMaxAgeMs` (default 500 ms, measured in the sensor timestamps when both sensors report them, otherwise in the provider's `now()` clock sampled as each reading arrives, so clock domains are never mixed); after that samples omit `mag` and the filter falls back to IMU mode until readings resume. Must be a number >= 0 or `Infinity` (disables expiry); NaN, negative or non-number values throw a `RangeError`.
-- **Opt out:** `new GenericSensorProvider({ magnetometer: false })`; or inject your own constructor with `magnetometer: MyMagnetometer`.
-- **`DeviceMotionProvider` has no magnetometer.** `DeviceMotionEvent` exposes none (so iOS Safari and the DeviceMotion fallback always run in 6DOF mode with relative yaw).
-- **Calibration and interference:** magnetometers are disturbed by metal and electronics nearby; move the phone in a figure-8 if the heading looks off. `ComplementaryFilter` is 6DOF only and ignores `mag`.
-
 ## Coordinate frames and units
 
-- **World frame:** right-handed, **Z up**. With magnetometer data, +Y is magnetic north (X east); yaw 0 means the top edge points north. Without it, yaw is zero at the orientation the filter started in (gyro-relative, no compass).
+- **World frame:** right-handed, **Z up**. Yaw is zero at the orientation the filter started in (gyro-relative, no compass).
 - **Device frame** (W3C convention): +X right of the screen, +Y towards the top edge, +Z out of the screen.
 - **Protocol version** is `2` (`PROTOCOL_VERSION`). Both codecs reject any frame with a different version (for example legacy v1 frames that carried motion fields) with an error naming the expected and received versions; upgrade clients and servers together.
 - **Quaternions** are `[x, y, z, w]` on the wire and `{ x, y, z, w }` in code, rotating device vectors into the world frame.
@@ -141,7 +130,7 @@ Custom transports implement `ClientTransport` (client) or `ServerTransport` / `S
 ## Limitations
 
 - **Rotation only.** The library reports orientation, not position or displacement: double-integrating a phone IMU drifts within seconds, so it is deliberately not offered. The accelerometer is used only as the gravity reference for the orientation filters.
-- **Yaw drifts without a magnetometer.** `MadgwickFilter` runs MARG (gyro + accelerometer + magnetometer) when samples carry `mag`, which anchors yaw to magnetic north. Without `mag` it falls back to IMU mode: heading comes from gyro integration only and slowly drifts, while pitch and roll stay anchored by gravity. `ComplementaryFilter` is always 6DOF and ignores `mag`. Use calibrate to re-zero.
+- **Yaw drifts.** Without a magnetometer, heading comes from gyro integration only and slowly drifts. Pitch and roll are anchored by gravity and stay stable. Use calibrate to re-zero.
 - **HTTPS is required on mobile.** Sensor APIs only work in secure contexts, and an HTTPS page can only open `wss://` sockets (hence the Vite proxy in the demo).
 - **iOS needs a user gesture.** `DeviceMotionEvent.requestPermission()` must be called from a tap handler; call `tracker.start()` from a click.
 - Frames are dropped, not queued, while the connection is down.
