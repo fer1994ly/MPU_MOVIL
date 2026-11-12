@@ -16,10 +16,6 @@ const valid = () => ({
   seq: 7,
   t: 1234.5,
   q: [0, 0, 0, 1],
-  linAcc: [0.1, 0.2, 0.3],
-  vel: [0, 0, 0],
-  disp: [1, 2, 3],
-  stationary: false,
 });
 
 describe('tuple converters', () => {
@@ -38,12 +34,6 @@ describe('toPoseFrame', () => {
       seq: 3,
       t: 10,
       orientation: { x: 0, y: 0, z: 0, w: 1 },
-      motion: {
-        linearAcceleration: { x: 1, y: 2, z: 3 },
-        velocity: { x: 4, y: 5, z: 6 },
-        displacement: { x: 7, y: 8, z: 9 },
-        stationary: true,
-      },
     });
     expect(frame).toEqual({
       v: PROTOCOL_VERSION,
@@ -51,20 +41,18 @@ describe('toPoseFrame', () => {
       seq: 3,
       t: 10,
       q: [0, 0, 0, 1],
-      linAcc: [1, 2, 3],
-      vel: [4, 5, 6],
-      disp: [7, 8, 9],
-      stationary: true,
     });
   });
 });
 
 describe('validatePoseFrame', () => {
   it('accepts a valid frame and returns a clean copy', () => {
-    const input = { ...valid(), extra: 'ignored' };
+    const input = { ...valid(), extra: 'ignored', disp: [1, 2, 3], stationary: true };
     const frame = validatePoseFrame(input);
     expect(frame).toEqual(valid());
     expect('extra' in frame).toBe(false);
+    expect('disp' in frame).toBe(false);
+    expect('stationary' in frame).toBe(false);
   });
 
   it.each([
@@ -80,10 +68,7 @@ describe('validatePoseFrame', () => {
     ['seq above u32', { ...valid(), seq: 2 ** 32 }, /seq/],
     ['NaN t', { ...valid(), t: NaN }, /\bt\b/],
     ['short q', { ...valid(), q: [0, 0, 1] }, /\bq\b/],
-    ['non-array vel', { ...valid(), vel: 'abc' }, /\bvel\b/],
-    ['non-finite linAcc', { ...valid(), linAcc: [0, Infinity, 0] }, /linAcc/],
-    ['string in disp', { ...valid(), disp: [0, '1', 0] }, /disp/],
-    ['non-boolean stationary', { ...valid(), stationary: 1 }, /stationary/],
+    ['non-finite q', { ...valid(), q: [0, Infinity, 0, 1] }, /"q"/],
   ])('rejects %s', (_name, input, message) => {
     expect(() => validatePoseFrame(input)).toThrow(InvalidFrameError);
     expect(() => validatePoseFrame(input)).toThrow(message);

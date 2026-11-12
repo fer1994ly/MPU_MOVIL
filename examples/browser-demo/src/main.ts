@@ -1,6 +1,6 @@
 import { toEuler } from '@mpu-movil/core';
 import { PermissionDeniedError, createBrowserTracker, type PoseTracker } from '@mpu-movil/client';
-import { displacementToTranslate3d, quaternionToMatrix3d } from './cube';
+import { quaternionToMatrix3d } from './cube';
 import { isHostMachine, renderPhoneQr } from './qr';
 import { connectViewer } from './viewer';
 
@@ -11,10 +11,6 @@ const calibrateButton = $<HTMLButtonElement>('calibrate');
 const statusEl = $('status');
 const readout = $('readout');
 const cube = $('cube');
-
-// 1 m of phone movement = 600 px on screen; clamp so drift can't throw the cube out of view.
-const PX_PER_METER = 600;
-const MAX_SHIFT_PX = 220;
 
 void renderPhoneQr($('qr')).catch((error) => console.error('QR render failed', error));
 
@@ -27,13 +23,10 @@ if (isHostMachine()) {
     (pose) => {
       const { yaw, pitch, roll } = pose.euler;
       const f = (v: number): string => v.toFixed(1).padStart(7);
-      const d = pose.displacement;
-      const cm = (m: number): string => (m * 100).toFixed(1).padStart(7);
       readout.textContent =
         `yaw   ${f(yaw)}\npitch ${f(pitch)}\nroll  ${f(roll)}\n` +
-        `move  x${cm(d.x)} y${cm(d.y)} z${cm(d.z)} cm\n${pose.stationary ? 'still' : 'moving'}  (${pose.deviceId.slice(0, 8)})`;
-      // Translate first, then rotate around the cube's own centre.
-      cube.style.transform = `${displacementToTranslate3d(d, PX_PER_METER, MAX_SHIFT_PX)} ${quaternionToMatrix3d(pose.orientation)}`;
+        `(${pose.deviceId.slice(0, 8)})`;
+      cube.style.transform = quaternionToMatrix3d(pose.orientation);
     },
     (status) => (statusEl.textContent = status),
   );
@@ -53,9 +46,6 @@ startButton.addEventListener('click', async () => {
       url: urlInput.value,
       provider: 'auto',
       codec: 'binary',
-      // IMU displacement drifts, so pull it back to the origin whenever the phone rests: the cube
-      // follows a movement, then glides back to the centre about a second after you stop.
-      motion: { decayDisplacementWhenStationary: true, displacementDecayTimeConstantMs: 700 },
     });
     tracker.on('status', (status) => (statusEl.textContent = `Connection: ${status}`));
     tracker.on('error', (error) => (statusEl.textContent = `Error: ${String(error)}`));

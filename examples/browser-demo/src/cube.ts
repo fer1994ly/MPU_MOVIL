@@ -1,4 +1,4 @@
-import type { Quaternion, Vector3 } from '@mpu-movil/core';
+import type { Quaternion } from '@mpu-movil/core';
 
 /**
  * Converts a device->world quaternion (world: Z up, device: +X right, +Y top edge, +Z out of the
@@ -25,17 +25,4 @@ export function quaternionToMatrix3d(q: Quaternion): string {
   }
   cells.push(0, 0, 0, 1);
   return `matrix3d(${cells.map((v) => String(+v.toFixed(6) + 0)).join(',')})`;
-}
-
-/**
- * CSS `translate3d()` for a world-frame displacement in metres, using the same axis change as
- * `quaternionToMatrix3d`: world (x, y, z) -> CSS (x, -z, -y). Each axis is clamped to ±maxPx so
- * accumulated drift cannot push the cube off screen.
- */
-export function displacementToTranslate3d(d: Vector3, pxPerMeter: number, maxPx: number): string {
-  const px = (metres: number): string => {
-    const v = Math.max(-maxPx, Math.min(maxPx, metres * pxPerMeter));
-    return `${Math.round(v) + 0}px`;
-  };
-  return `translate3d(${px(d.x)},${px(-d.z)},${px(-d.y)})`;
 }

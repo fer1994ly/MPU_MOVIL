@@ -14,10 +14,6 @@ const frame = (deviceId: string, seq: number, yawDeg: number): PoseFrame => {
     seq,
     t: seq * 10,
     q: [q.x, q.y, q.z, q.w],
-    linAcc: [0, 0, 0],
-    vel: [0, 0, 0],
-    disp: [0, 0, 0],
-    stationary: true,
   };
 };
 const json = new JsonCodec();

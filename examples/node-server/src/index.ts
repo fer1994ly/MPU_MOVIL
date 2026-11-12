@@ -25,8 +25,6 @@ server.on('pose', (pose) => {
       deviceId: pose.deviceId,
       q: [x, y, z, w],
       euler: pose.euler,
-      disp: [pose.displacement.x, pose.displacement.y, pose.displacement.z],
-      stationary: pose.stationary,
     });
     for (const client of viewers.clients) if (client.readyState === WebSocket.OPEN) client.send(message);
   }
@@ -36,8 +34,7 @@ server.on('pose', (pose) => {
   lastLog.set(pose.deviceId, now);
   const { yaw, pitch, roll } = pose.euler;
   console.log(
-    `${pose.deviceId}  yaw ${yaw.toFixed(1).padStart(7)}  pitch ${pitch.toFixed(1).padStart(7)}  roll ${roll.toFixed(1).padStart(7)}` +
-      `  ${pose.stationary ? 'still' : 'moving'}`,
+    `${pose.deviceId}  yaw ${yaw.toFixed(1).padStart(7)}  pitch ${pitch.toFixed(1).padStart(7)}  roll ${roll.toFixed(1).padStart(7)}`,
   );
 });
 

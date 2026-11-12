@@ -2,16 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { fromAxisAngle, fromEuler, identity, type Quaternion } from '@mpu-movil/core';
 import { createPose, type PoseParts } from './pose';
 
-const zero = { x: 0, y: 0, z: 0 };
 const parts = (q: Quaternion, over: Partial<PoseParts> = {}): PoseParts => ({
   deviceId: 'd1',
   seq: 0,
   t: 0,
   quaternion: q,
-  linearAcceleration: zero,
-  velocity: zero,
-  displacement: zero,
-  stationary: true,
   ...over,
 });
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -59,12 +54,8 @@ describe('createPose', () => {
     expect(b.angularVelocityDegPerSec).toBe(0);
   });
 
-  it('passes motion fields through and is frozen', () => {
-    const p = createPose(
-      parts(identity(), { linearAcceleration: { x: 1, y: 2, z: 3 }, stationary: false, seq: 7, t: 55 }),
-    );
-    expect(p.linearAcceleration).toEqual({ x: 1, y: 2, z: 3 });
-    expect(p.stationary).toBe(false);
+  it('passes seq and t through and is frozen', () => {
+    const p = createPose(parts(identity(), { seq: 7, t: 55 }));
     expect(p.seq).toBe(7);
     expect(p.t).toBe(55);
     expect(Object.isFrozen(p)).toBe(true);

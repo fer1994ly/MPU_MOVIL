@@ -1,4 +1,4 @@
-import type { ImuSample, MotionState } from '../domain/imu';
+import type { ImuSample } from '../domain/imu';
 import type { Quaternion } from '../domain/quaternion';
 import type { PoseFrame } from '../protocol/pose-frame';
 
@@ -20,12 +20,6 @@ export interface OrientationFilter {
   update(sample: ImuSample): Quaternion;
   /** Resets internal state, optionally seeding the orientation. */
   reset(initial?: Quaternion): void;
-}
-
-/** Estimates relative motion given a sample and the current orientation. */
-export interface MotionEstimator {
-  update(sample: ImuSample, orientation: Quaternion): MotionState;
-  reset(): void;
 }
 
 /** Serialises PoseFrames to and from their wire format. */

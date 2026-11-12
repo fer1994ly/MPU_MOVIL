@@ -5,8 +5,6 @@ import {
   type ClientTransport,
   type FrameCodec,
   type ImuSample,
-  type MotionEstimator,
-  type MotionState,
   type OrientationFilter,
   type Quaternion,
   type SensorProvider,
@@ -27,13 +25,11 @@ export interface PoseUpdate {
   t: number;
   /** Orientation relative to the calibration reference (raw orientation until `calibrate()` is called). */
   orientation: Quaternion;
-  motion: MotionState;
 }
 
 export interface PoseTrackerDeps {
   provider: SensorProvider;
   filter: OrientationFilter;
-  estimator: MotionEstimator;
   codec: FrameCodec;
   transport: ClientTransport;
   deviceId: string;
@@ -50,7 +46,7 @@ interface Events {
 }
 
 /**
- * Application use case: sensor samples -> orientation filter -> motion estimator -> encoded
+ * Application use case: sensor samples -> orientation filter -> encoded
  * PoseFrames over a transport. Depends only on core ports.
  *
  * Frames are dropped (never queued) while the transport is not open.
@@ -131,22 +127,21 @@ export class PoseTracker {
   private handleSample(sample: ImuSample): void {
     try {
       const raw = this.deps.filter.update(sample);
-      const motion = this.deps.estimator.update(sample, raw);
       this.lastRaw = raw;
       const orientation = this.reference ? multiply(conjugate(this.reference), raw) : raw;
-      this.emit('pose', { t: sample.t, orientation, motion });
-      this.maybeSend(sample.t, orientation, motion);
+      this.emit('pose', { t: sample.t, orientation });
+      this.maybeSend(sample.t, orientation);
     } catch (error) {
       this.emit('error', error);
     }
   }
 
-  private maybeSend(t: number, orientation: Quaternion, motion: MotionState): void {
+  private maybeSend(t: number, orientation: Quaternion): void {
     if (!this.transportOpen) return;
     const now = this.clock();
     if (this.lastSentAt !== undefined && now - this.lastSentAt < this.minIntervalMs - 1e-6) return;
     this.lastSentAt = now;
-    const frame = toPoseFrame({ deviceId: this.deps.deviceId, seq: this.seq, t, orientation, motion });
+    const frame = toPoseFrame({ deviceId: this.deps.deviceId, seq: this.seq, t, orientation });
     this.seq = (this.seq + 1) >>> 0;
     this.deps.transport.send(this.deps.codec.encode(frame));
   }

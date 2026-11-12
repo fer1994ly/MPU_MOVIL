@@ -11,15 +11,16 @@ const frame = (over: Partial<PoseFrame> = {}): PoseFrame => ({
   seq: 4_000_000_000,
   t: 1730000000123.456,
   q: [0.5, -0.5, 0.5, 0.5],
-  linAcc: [0.25, -0.5, 9.75],
-  vel: [1.5, 0, -1.5],
-  disp: [10, -20, 30],
-  stationary: true,
   ...over,
 });
 
 describe('JsonCodec', () => {
   const codec = new JsonCodec();
+
+  it('does not carry motion fields on the wire', () => {
+    const wire = JSON.parse(codec.encode(frame()) as string) as Record<string, unknown>;
+    expect(Object.keys(wire).sort()).toEqual(['deviceId', 'q', 'seq', 't', 'v']);
+  });
 
   it('encodes to a string and round-trips exactly', () => {
     const data = codec.encode(frame());
@@ -46,13 +47,12 @@ describe('BinaryCodec', () => {
     const f = frame({ deviceId: 'abc' });
     const data = codec.encode(f) as Uint8Array;
     expect(data).toBeInstanceOf(Uint8Array);
-    // version u8 + flags u8 + seq u32 + t f64 + 13 x f32 + u16 length + utf8 id
-    expect(data.byteLength).toBe(1 + 1 + 4 + 8 + 13 * 4 + 2 + 3);
+    // version u8 + seq u32 + t f64 + 4 x f32 + u16 length + utf8 id
+    expect(data.byteLength).toBe(1 + 4 + 8 + 4 * 4 + 2 + 3);
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     expect(view.getUint8(0)).toBe(1);
-    expect(view.getUint8(1)).toBe(1);
-    expect(view.getUint32(2, true)).toBe(f.seq);
-    expect(view.getFloat64(6, true)).toBe(f.t);
+    expect(view.getUint32(1, true)).toBe(f.seq);
+    expect(view.getFloat64(5, true)).toBe(f.t);
   });
 
   it('round-trips (float32 precision for vectors, exact for the rest)', () => {
@@ -60,18 +60,15 @@ describe('BinaryCodec', () => {
     expect(decoded.deviceId).toBe(ID);
     expect(decoded.seq).toBe(4_000_000_000);
     expect(decoded.t).toBe(1730000000123.456);
-    expect(decoded.stationary).toBe(true);
     expect(decoded.v).toBe(1);
     // these values are exactly representable in float32
     expect(decoded.q).toEqual([0.5, -0.5, 0.5, 0.5]);
-    expect(decoded.disp).toEqual([10, -20, 30]);
   });
 
-  it('keeps float32 values within precision and the stationary flag false', () => {
-    const f = frame({ stationary: false, linAcc: [0.1, 0.2, 0.3] });
+  it('keeps float32 values within precision', () => {
+    const f = frame({ q: [0.1, 0.2, 0.3, 0.4] });
     const d = codec.decode(codec.encode(f));
-    expect(d.stationary).toBe(false);
-    d.linAcc.forEach((n, i) => expect(n).toBeCloseTo(f.linAcc[i]!, 6));
+    d.q.forEach((n, i) => expect(n).toBeCloseTo(f.q[i]!, 6));
   });
 
   it('accepts a view with a non-zero byte offset', () => {
@@ -96,7 +93,7 @@ describe('BinaryCodec', () => {
 
   it('rejects non-finite values on decode', () => {
     const bytes = (codec.encode(frame()) as Uint8Array).slice();
-    new DataView(bytes.buffer).setFloat32(14, NaN, true);
+    new DataView(bytes.buffer).setFloat32(13, NaN, true);
     expect(() => codec.decode(bytes)).toThrow(InvalidFrameError);
   });
 
@@ -108,8 +105,8 @@ describe('BinaryCodec', () => {
 describe('codec hardening', () => {
   it('BinaryCodec rejects finite values that overflow float32', () => {
     const codec = new BinaryCodec();
-    expect(() => codec.encode(frame({ linAcc: [1e39, 0, 0] }))).toThrow(InvalidFrameError);
-    expect(() => codec.encode(frame({ disp: [0, -1e300, 0] }))).toThrow(InvalidFrameError);
+    expect(() => codec.encode(frame({ q: [1e39, 0, 0, 1] }))).toThrow(InvalidFrameError);
+    expect(() => codec.encode(frame({ q: [0, -1e300, 0, 1] }))).toThrow(InvalidFrameError);
   });
 
   it('BinaryCodec rejects a deviceId with lone surrogates', () => {

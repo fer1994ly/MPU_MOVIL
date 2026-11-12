@@ -5,7 +5,6 @@ import {
   MadgwickFilter,
   PoseTracker,
   WebSocketClientTransport,
-  ZuptMotionEstimator,
   type WebSocketConstructor,
 } from '../../client/src';
 import { FakeSensorProvider } from '../../client/src/testing/fakes';
@@ -43,7 +42,6 @@ function makeTracker(transport: ClientTransport, codec: FrameCodec, provider: Fa
   return new PoseTracker({
     provider,
     filter: new MadgwickFilter(),
-    estimator: new ZuptMotionEstimator(),
     codec,
     transport,
     deviceId: 'phone-1',
@@ -100,13 +98,10 @@ describe('client -> server integration (in memory)', () => {
     expectYawRotation(poses);
   });
 
-  it('reports stationary when the phone is still and not stationary while rotating', async () => {
+  it('keeps yaw near zero while the phone is still', async () => {
     const { provider, poses } = await setup(new JsonCodec());
     feed(provider, 150, false);
-    expect(poses.at(-1)!.stationary).toBe(true);
     expect(Math.abs(poses.at(-1)!.euler.yaw)).toBeLessThan(1);
-    feed(provider, 60, true, 150);
-    expect(poses.at(-1)!.stationary).toBe(false);
   });
 
   it('applies server-side calibration to subsequent poses', async () => {

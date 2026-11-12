@@ -10,10 +10,6 @@ const frame = (seq: number, t: number, q: Quaternion, over: Partial<PoseFrame> =
   seq,
   t,
   q: [q.x, q.y, q.z, q.w],
-  linAcc: [0, 0, 0],
-  vel: [0, 0, 0],
-  disp: [0, 0, 0],
-  stationary: true,
   ...over,
 });
 const yawOf = (d: number) => fromAxisAngle(Z, deg(d));
@@ -43,6 +39,13 @@ describe('DeviceSession', () => {
     expect(s.update(frame(0, 10, yawOf(20)))).toBeDefined();
   });
 
+  it('poses carry no motion fields', () => {
+    const p = new DeviceSession('d1').update(frame(0, 0, yawOf(10)))!;
+    for (const key of ['linearAcceleration', 'velocity', 'displacement', 'stationary']) {
+      expect(key in p).toBe(false);
+    }
+  });
+
   it('computes angular velocity between consecutive poses', () => {
     const s = new DeviceSession('d1');
     s.update(frame(0, 0, yawOf(0)));
@@ -57,19 +60,17 @@ describe('DeviceSession', () => {
       expect(s.update(frame(1, 10, yawOf(40)))?.euler.yaw).toBeCloseTo(40, 6);
     });
 
-    it('blends toward new samples with slerp and vector EMA', () => {
+    it('blends toward new samples with slerp', () => {
       const s = new DeviceSession('d1', { smoothing: 0.75 });
-      s.update(frame(0, 0, yawOf(0), { linAcc: [0, 0, 0] }));
-      const p = s.update(frame(1, 10, yawOf(40), { linAcc: [4, 0, 0] }))!;
+      s.update(frame(0, 0, yawOf(0)));
+      const p = s.update(frame(1, 10, yawOf(40)))!;
       expect(p.euler.yaw).toBeCloseTo(10, 4); // 0 + (1 - 0.75) * 40
-      expect(p.linearAcceleration.x).toBeCloseTo(1, 9);
     });
 
-    it('does not smooth the first pose and keeps the stationary flag unsmoothed', () => {
+    it('does not smooth the first pose', () => {
       const s = new DeviceSession('d1', { smoothing: 0.9 });
-      const p = s.update(frame(0, 0, yawOf(40), { stationary: false }))!;
+      const p = s.update(frame(0, 0, yawOf(40)))!;
       expect(p.euler.yaw).toBeCloseTo(40, 6);
-      expect(p.stationary).toBe(false);
     });
 
     it('rejects an out-of-range smoothing factor', () => {
@@ -89,10 +90,9 @@ describe('DeviceSession', () => {
     it('slerps between the last two poses and clamps outside their time range', () => {
       const s = new DeviceSession('d1');
       s.update(frame(0, 0, yawOf(0)));
-      s.update(frame(1, 100, yawOf(40), { linAcc: [8, 0, 0] }));
+      s.update(frame(1, 100, yawOf(40)));
       const mid = s.interpolateAt(50)!;
       expect(mid.euler.yaw).toBeCloseTo(20, 4);
-      expect(mid.linearAcceleration.x).toBeCloseTo(4, 9);
       expect(mid.t).toBe(50);
       expect(s.interpolateAt(-10)!.euler.yaw).toBeCloseTo(0, 6);
       expect(s.interpolateAt(500)!.euler.yaw).toBeCloseTo(40, 6);

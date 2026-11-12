@@ -1,7 +1,6 @@
-import { BinaryCodec, JsonCodec, type MotionEstimator, type SensorProvider } from '@mpu-movil/core';
+import { BinaryCodec, JsonCodec, type SensorProvider } from '@mpu-movil/core';
 import { PoseTracker } from './app/pose-tracker';
 import { ComplementaryFilter, MadgwickFilter } from './fusion';
-import { ZuptMotionEstimator, type ZuptOptions } from './motion';
 import {
   DeviceMotionProvider,
   GenericSensorProvider,
@@ -30,11 +29,6 @@ export interface BrowserTrackerOptions {
   sendRateHz?: number;
   /** Sensor sampling frequency in Hz for the Generic Sensor API. Default 60. */
   sensorFrequencyHz?: number;
-  /**
-   * Relative-motion estimation: options for the default ZUPT estimator (e.g. pull displacement back
-   * to zero while the phone rests), or a ready-made `MotionEstimator`.
-   */
-  motion?: ZuptOptions | MotionEstimator;
   /** WebSocket constructor override (tests, non-browser runtimes). Default `globalThis.WebSocket`. */
   webSocket?: WebSocketConstructor;
 }
@@ -59,17 +53,13 @@ const randomId = (): string => {
   return `device-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 };
 
-const isMotionEstimator = (m: ZuptOptions | MotionEstimator | undefined): m is MotionEstimator =>
-  typeof (m as MotionEstimator | undefined)?.update === 'function';
-
-/** Builds a `PoseTracker` wired with browser defaults: sensors -> filter -> ZUPT -> codec -> WebSocket. */
+/** Builds a `PoseTracker` wired with browser defaults: sensors -> filter -> codec -> WebSocket. */
 export function createBrowserTracker(options: BrowserTrackerOptions): PoseTracker {
   const choice = options.provider ?? 'auto';
   const provider = typeof choice === 'string' ? resolveProvider(choice, options.sensorFrequencyHz) : choice;
   return new PoseTracker({
     provider,
     filter: options.filter === 'complementary' ? new ComplementaryFilter() : new MadgwickFilter(),
-    estimator: isMotionEstimator(options.motion) ? options.motion : new ZuptMotionEstimator(options.motion),
     codec: options.codec === 'binary' ? new BinaryCodec() : new JsonCodec(),
     transport: new WebSocketClientTransport({
       url: options.url,

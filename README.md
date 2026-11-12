@@ -1,6 +1,6 @@
 # mpu-movil
 
-A TypeScript library that streams a phone's **rotation** and **relative motion** from a mobile browser to a Node server and delivers ready-to-use poses: quaternion, yaw/pitch/roll in degrees, forward/up/right vectors, stationary flag. Consumers do no sensor fusion and no quaternion math.
+A TypeScript library that streams a phone's **rotation** from a mobile browser to a Node server and delivers ready-to-use poses: quaternion, yaw/pitch/roll in degrees, forward/up/right vectors. Consumers do no sensor fusion and no quaternion math.
 
 ## Architecture
 
@@ -8,9 +8,9 @@ Hexagonal (ports and adapters). `core` holds the domain, math and ports; `client
 
 ```
                         @mpu-movil/core  (zero runtime deps)
-        domain: Vector3, Quaternion, ImuSample, MotionState
+        domain: Vector3, Quaternion, ImuSample
         math:   quaternion fns + `vector3` namespace
-        ports:  SensorProvider  OrientationFilter  MotionEstimator
+        ports:  SensorProvider  OrientationFilter
                 FrameCodec      ClientTransport    ServerTransport
         protocol: PoseFrame + validation     codecs: JsonCodec, BinaryCodec
                  ^                                        ^
@@ -21,10 +21,9 @@ Hexagonal (ports and adapters). `core` holds the domain, math and ports; `client
              GenericSensorProvider             adapters: WsServerTransport
              MadgwickFilter                              InMemoryTransportHub
              ComplementaryFilter
-             ZuptMotionEstimator
              WebSocketClientTransport
 
-   phone: sensors -> filter -> ZUPT -> PoseFrame --codec--> WebSocket --> PoseServer -> Pose
+   phone: sensors -> filter -> PoseFrame --codec--> WebSocket --> PoseServer -> Pose
 ```
 
 ## Quick start
@@ -63,7 +62,7 @@ import { createBrowserTracker } from '@mpu-movil/client';
 
 const tracker = createBrowserTracker({ url: 'wss://my-host/pose', codec: 'binary' });
 button.onclick = () => tracker.start(); // must run inside a user gesture (iOS)
-tracker.on('pose', ({ orientation, motion }) => { /* local preview */ });
+tracker.on('pose', ({ orientation }) => { /* local preview */ });
 tracker.calibrate(); // report orientation relative to "now"
 ```
 
@@ -73,10 +72,9 @@ Client (`@mpu-movil/client`)
 
 | Name | Purpose |
 | --- | --- |
-| `createBrowserTracker(options)` | Wires provider, Madgwick filter, ZUPT, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`. |
+| `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`. |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
-| `ZuptMotionEstimator` | Linear acceleration, velocity, displacement with zero-velocity updates. |
 | `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. |
 | `WebSocketClientTransport` | Reconnecting `ClientTransport`. |
 
@@ -86,7 +84,7 @@ Server (`@mpu-movil/server`)
 | --- | --- |
 | `createPoseServer({ port, path?, host?, smoothing? })` | `PoseServer` over `ws` with automatic JSON/binary decoding. Call `await server.start()`; `server.port` is the bound port. |
 | `PoseServer({ transport, codec, smoothing? })` | Use case. `on('connect' \| 'pose' \| 'disconnect' \| 'error')`, `getSession(id)`, `sessions()`, `start()`, `stop()`. `codec` is a `FrameCodec` or `'auto'` (text is JSON, bytes are binary). |
-| `Pose` | Immutable, computed once per frame: `deviceId, seq, t, quaternion, euler (deg), eulerRad, forward, up, right, linearAcceleration, velocity, displacement, stationary, deltaRotationDeg, angularVelocityDegPerSec, relativeTo(ref)`. |
+| `Pose` | Immutable, computed once per frame: `deviceId, seq, t, quaternion, euler (deg), eulerRad, forward, up, right, deltaRotationDeg, angularVelocityDegPerSec, relativeTo(ref)`. |
 | `DeviceSession` | Last pose, `smoothing`, `interpolateAt(t)`, `setReference()` / `clearReference()` (server-side calibration). Frames with `seq <= last` are dropped. |
 | `WsServerTransport({ port } \| { server }, path?)` | `ServerTransport` over `ws`. |
 | `InMemoryTransportHub` | Linked client and server transports for tests and simulations. |
@@ -99,7 +97,7 @@ Everything pluggable is an interface in `@mpu-movil/core`. Implement the port an
 
 ```ts
 import type { SensorProvider, OrientationFilter, ImuSample, Quaternion } from '@mpu-movil/core';
-import { PoseTracker, ZuptMotionEstimator } from '@mpu-movil/client';
+import { PoseTracker } from '@mpu-movil/client';
 
 class MyProvider implements SensorProvider {
   async requestPermission() { return true; }
@@ -113,7 +111,7 @@ class MyFilter implements OrientationFilter {
   reset(initial?: Quaternion) {}
 }
 
-new PoseTracker({ provider: new MyProvider(), filter: new MyFilter(), estimator: new ZuptMotionEstimator(),
+new PoseTracker({ provider: new MyProvider(), filter: new MyFilter(),
                   codec, transport, deviceId: 'my-device' });
 ```
 
@@ -126,11 +124,11 @@ Custom transports implement `ClientTransport` (client) or `ServerTransport` / `S
 - **Quaternions** are `[x, y, z, w]` on the wire and `{ x, y, z, w }` in code, rotating device vectors into the world frame.
 - **Euler:** intrinsic Z-Y'-X'' (yaw, pitch, roll). `pose.euler` is in **degrees**, `pose.eulerRad` in radians. Counter-clockwise yaw seen from above is positive.
 - **`pose.forward`** is the direction the phone's **top edge** points (device +Y), `pose.up` the **screen normal** (device +Z), `pose.right` device +X, all in world coordinates. A phone flat on a table, screen up, at identity gives forward `(0, 1, 0)`, up `(0, 0, 1)`, right `(1, 0, 0)`.
-- **Units:** gyro rad/s, acceleration m/s^2, velocity m/s, displacement metres, timestamps milliseconds, angular velocity deg/s.
+- **Units:** gyro rad/s, acceleration m/s^2, timestamps milliseconds, angular velocity deg/s.
 
 ## Limitations
 
-- **Rotation is reliable; position is not.** `velocity` and `displacement` are **relative motion only**. They come from double-integrating an IMU, which drifts within seconds. Zero-velocity updates (ZUPT) reset velocity when the phone is still, but there is **no absolute position**.
+- **Rotation only.** The library reports orientation, not position or displacement: double-integrating a phone IMU drifts within seconds, so it is deliberately not offered. The accelerometer is used only as the gravity reference for the orientation filters.
 - **Yaw drifts.** Without a magnetometer, heading comes from gyro integration only and slowly drifts. Pitch and roll are anchored by gravity and stay stable. Use calibrate to re-zero.
 - **HTTPS is required on mobile.** Sensor APIs only work in secure contexts, and an HTTPS page can only open `wss://` sockets (hence the Vite proxy in the demo).
 - **iOS needs a user gesture.** `DeviceMotionEvent.requestPermission()` must be called from a tap handler; call `tracker.start()` from a click.

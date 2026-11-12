@@ -4,7 +4,6 @@ import {
   validatePoseFrame,
   type PoseFrame,
   type QuatTuple,
-  type Vec3Tuple,
 } from '../protocol';
 
 /**
@@ -12,19 +11,18 @@ import {
  *
  *   offset size field
  *   0      1    version (u8)
- *   1      1    flags (u8, bit 0 = stationary)
- *   2      4    seq (u32)
- *   6      8    t (float64)
- *   14     52   q[4], linAcc[3], vel[3], disp[3] (13 x float32)
- *   66     2    deviceId byte length (u16)
- *   68     n    deviceId (UTF-8)
+ *   1      4    seq (u32)
+ *   5      8    t (float64)
+ *   13     16   q[4] (4 x float32)
+ *   29     2    deviceId byte length (u16)
+ *   31     n    deviceId (UTF-8)
  *
- * Vector components are float32, so they lose precision relative to JSON.
+ * Quaternion components are float32, so they lose precision relative to JSON.
  */
-const HEADER_BYTES = 66;
-const FLOAT_COUNT = 13;
+const HEADER_BYTES = 29;
+const FLOAT_COUNT = 4;
+const FLOATS_OFFSET = 13;
 const MAX_ID_BYTES = 0xffff;
-const STATIONARY_FLAG = 1;
 
 /** True when the string has no lone UTF-16 surrogates (which UTF-8 cannot round-trip). */
 function isWellFormedString(s: string): boolean {
@@ -57,14 +55,13 @@ export class BinaryCodec implements FrameCodec {
     const out = new Uint8Array(HEADER_BYTES + 2 + id.byteLength);
     const view = new DataView(out.buffer);
     view.setUint8(0, f.v);
-    view.setUint8(1, f.stationary ? STATIONARY_FLAG : 0);
-    view.setUint32(2, f.seq, true);
-    view.setFloat64(6, f.t, true);
-    [...f.q, ...f.linAcc, ...f.vel, ...f.disp].forEach((n, i) => {
+    view.setUint32(1, f.seq, true);
+    view.setFloat64(5, f.t, true);
+    f.q.forEach((n, i) => {
       if (!Number.isFinite(Math.fround(n))) {
         throw new InvalidFrameError('Invalid frame: value overflows float32 range');
       }
-      view.setFloat32(14 + i * 4, n, true);
+      view.setFloat32(FLOATS_OFFSET + i * 4, n, true);
     });
     view.setUint16(HEADER_BYTES, id.byteLength, true);
     out.set(id, HEADER_BYTES + 2);
@@ -92,17 +89,13 @@ export class BinaryCodec implements FrameCodec {
       throw new InvalidFrameError('Invalid frame: "deviceId" is not valid UTF-8');
     }
     const n: number[] = [];
-    for (let i = 0; i < FLOAT_COUNT; i++) n.push(view.getFloat32(14 + i * 4, true));
+    for (let i = 0; i < FLOAT_COUNT; i++) n.push(view.getFloat32(FLOATS_OFFSET + i * 4, true));
     return validatePoseFrame({
       v: view.getUint8(0),
       deviceId,
-      seq: view.getUint32(2, true),
-      t: view.getFloat64(6, true),
-      q: n.slice(0, 4) as QuatTuple,
-      linAcc: n.slice(4, 7) as Vec3Tuple,
-      vel: n.slice(7, 10) as Vec3Tuple,
-      disp: n.slice(10, 13) as Vec3Tuple,
-      stationary: (view.getUint8(1) & STATIONARY_FLAG) !== 0,
+      seq: view.getUint32(1, true),
+      t: view.getFloat64(5, true),
+      q: n as QuatTuple,
     });
   }
 }

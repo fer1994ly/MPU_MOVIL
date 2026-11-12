@@ -10,10 +10,6 @@ const frame: PoseFrame = {
   seq: 0,
   t: 0,
   q: [0, 0, 0, 1],
-  linAcc: [0, 0, 0],
-  vel: [0, 0, 0],
-  disp: [0, 0, 0],
-  stationary: true,
 };
 
 const stops: Array<() => Promise<void>> = [];

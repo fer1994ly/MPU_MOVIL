@@ -1,25 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   JsonCodec,
   angleBetween,
   fromEuler,
   identity,
   type ImuSample,
-  type MotionEstimator,
-  type MotionState,
   type OrientationFilter,
   type PoseFrame,
   type Quaternion,
 } from '@mpu-movil/core';
 import { FakeClientTransport, FakeSensorProvider } from '../testing/fakes';
 import { PermissionDeniedError, PoseTracker } from './pose-tracker';
-
-const rest: MotionState = {
-  linearAcceleration: { x: 0, y: 0, z: 0 },
-  velocity: { x: 0, y: 0, z: 0 },
-  displacement: { x: 0, y: 0, z: 0 },
-  stationary: true,
-};
 
 class ScriptedFilter implements OrientationFilter {
   q: Quaternion = identity();
@@ -30,7 +21,6 @@ class ScriptedFilter implements OrientationFilter {
     this.q = identity();
   }
 }
-const estimator: MotionEstimator = { update: () => rest, reset: vi.fn() };
 
 const sample = (t: number): ImuSample => ({
   t,
@@ -47,7 +37,6 @@ const setup = (over: { sendRateHz?: number } = {}) => {
   const tracker = new PoseTracker({
     provider,
     filter,
-    estimator,
     codec,
     transport,
     deviceId: 'dev-1',
@@ -88,7 +77,7 @@ describe('PoseTracker', () => {
     expect(f.map((x: PoseFrame) => x.seq)).toEqual([0, 1, 2]);
     expect(f[0]!.deviceId).toBe('dev-1');
     expect(f[2]!.t).toBe(1002);
-    expect(f[0]!.stationary).toBe(true);
+    expect(Object.keys(f[0]!).sort()).toEqual(['deviceId', 'q', 'seq', 't', 'v']);
   });
 
   it('throttles sending to sendRateHz', async () => {

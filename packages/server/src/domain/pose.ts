@@ -47,13 +47,6 @@ export interface Pose {
   readonly forward: Vector3;
   readonly up: Vector3;
   readonly right: Vector3;
-  /** Gravity-free acceleration in m/s^2, as sent by the client. */
-  readonly linearAcceleration: Vector3;
-  /** Relative velocity in m/s (resets while stationary). */
-  readonly velocity: Vector3;
-  /** Relative displacement in metres. Drifts; never an absolute position. */
-  readonly displacement: Vector3;
-  readonly stationary: boolean;
   /** Rotation angle in degrees since the previous pose (0 for the first pose). */
   readonly deltaRotationDeg: number;
   /** Rotation speed in degrees per second since the previous pose (0 when dt <= 0). */
@@ -68,10 +61,6 @@ export interface PoseParts {
   seq: number;
   t: number;
   quaternion: Quaternion;
-  linearAcceleration: Vector3;
-  velocity: Vector3;
-  displacement: Vector3;
-  stationary: boolean;
 }
 
 /** What `createPose` needs from the previous pose to derive deltas. */
@@ -110,10 +99,6 @@ export function createPose(parts: PoseParts, previous?: PreviousOrientation): Po
     forward: Object.freeze(rotateVector(q, AXIS_Y)),
     up: Object.freeze(rotateVector(q, AXIS_Z)),
     right: Object.freeze(rotateVector(q, AXIS_X)),
-    linearAcceleration: Object.freeze({ ...parts.linearAcceleration }),
-    velocity: Object.freeze({ ...parts.velocity }),
-    displacement: Object.freeze({ ...parts.displacement }),
-    stationary: parts.stationary,
     deltaRotationDeg,
     angularVelocityDegPerSec,
     relativeTo(reference) {

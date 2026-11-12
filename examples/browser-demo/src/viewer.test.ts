@@ -7,21 +7,21 @@ describe('parseViewerMessage', () => {
       deviceId: 'phone-1',
       q: [0, 0, 0.7071, 0.7071],
       euler: { yaw: 90, pitch: 0, roll: 0 },
-      disp: [0.1, -0.2, 0.05],
-      stationary: true,
     });
     expect(parseViewerMessage(raw)).toEqual({
       deviceId: 'phone-1',
       orientation: { x: 0, y: 0, z: 0.7071, w: 0.7071 },
       euler: { yaw: 90, pitch: 0, roll: 0 },
-      displacement: { x: 0.1, y: -0.2, z: 0.05 },
-      stationary: true,
     });
   });
 
-  it("treats a missing or malformed displacement as zero", () => {
-    const raw = JSON.stringify({ deviceId: "p", q: [0, 0, 0, 1], euler: { yaw: 0, pitch: 0, roll: 0 }, disp: [1, "x"] });
-    expect(parseViewerMessage(raw)?.displacement).toEqual({ x: 0, y: 0, z: 0 });
+  it('ignores legacy motion fields', () => {
+    const raw = JSON.stringify({ deviceId: 'p', q: [0, 0, 0, 1], euler: { yaw: 0, pitch: 0, roll: 0 }, disp: [1, 2, 3] });
+    expect(parseViewerMessage(raw)).toEqual({
+      deviceId: 'p',
+      orientation: { x: 0, y: 0, z: 0, w: 1 },
+      euler: { yaw: 0, pitch: 0, roll: 0 },
+    });
   });
 
   it('rejects malformed messages', () => {

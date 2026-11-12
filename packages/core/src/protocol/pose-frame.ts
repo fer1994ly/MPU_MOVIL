@@ -1,4 +1,3 @@
-import type { MotionState } from '../domain/imu';
 import type { Quaternion } from '../domain/quaternion';
 import type { Vector3 } from '../domain/vector3';
 
@@ -17,10 +16,6 @@ export interface PoseFrame {
   t: number;
   /** Orientation as [x, y, z, w]. */
   q: QuatTuple;
-  linAcc: Vec3Tuple;
-  vel: Vec3Tuple;
-  disp: Vec3Tuple;
-  stationary: boolean;
 }
 
 /** Thrown when data does not describe a valid PoseFrame. */
@@ -46,19 +41,14 @@ export interface ToPoseFrameInput {
   seq: number;
   t: number;
   orientation: Quaternion;
-  motion: MotionState;
 }
 
-export const toPoseFrame = ({ deviceId, seq, t, orientation, motion }: ToPoseFrameInput): PoseFrame => ({
+export const toPoseFrame = ({ deviceId, seq, t, orientation }: ToPoseFrameInput): PoseFrame => ({
   v: PROTOCOL_VERSION,
   deviceId,
   seq,
   t,
   q: quaternionToTuple(orientation),
-  linAcc: vector3ToTuple(motion.linearAcceleration),
-  vel: vector3ToTuple(motion.velocity),
-  disp: vector3ToTuple(motion.displacement),
-  stationary: motion.stationary,
 });
 
 const MAX_U32 = 0xffffffff;
@@ -93,18 +83,11 @@ export function validatePoseFrame(input: unknown): PoseFrame {
   if (typeof o.t !== 'number' || !Number.isFinite(o.t)) {
     throw new InvalidFrameError('Invalid frame: "t" must be a finite number');
   }
-  if (typeof o.stationary !== 'boolean') {
-    throw new InvalidFrameError('Invalid frame: "stationary" must be a boolean');
-  }
   return {
     v: PROTOCOL_VERSION,
     deviceId: o.deviceId,
     seq: o.seq,
     t: o.t,
     q: tuple(o.q, 4, 'q') as QuatTuple,
-    linAcc: tuple(o.linAcc, 3, 'linAcc') as Vec3Tuple,
-    vel: tuple(o.vel, 3, 'vel') as Vec3Tuple,
-    disp: tuple(o.disp, 3, 'disp') as Vec3Tuple,
-    stationary: o.stationary,
   };
 }

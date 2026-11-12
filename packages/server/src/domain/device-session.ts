@@ -4,31 +4,23 @@ import {
   normalize,
   slerp,
   tupleToQuaternion,
-  tupleToVector3,
-  vector3,
   type PoseFrame,
   type Quaternion,
-  type Vector3,
 } from '@mpu-movil/core';
 import { createPose, type Pose, type PoseParts } from './pose';
 
 export interface DeviceSessionOptions {
   /**
    * Smoothing factor in [0, 1). 0 (default) disables smoothing; higher values weigh the
-   * previous estimate more (slerp on the quaternion, exponential moving average on vectors).
+   * previous estimate more (slerp on the quaternion).
    */
   smoothing?: number;
 }
 
 interface RawState {
   quaternion: Quaternion;
-  linearAcceleration: Vector3;
-  velocity: Vector3;
-  displacement: Vector3;
   t: number;
 }
-
-const lerp = (a: Vector3, b: Vector3, f: number): Vector3 => vector3.add(a, vector3.scale(vector3.sub(b, a), f));
 
 /**
  * Per-device state: last pose, optional smoothing, interpolation and server-side calibration.
@@ -65,9 +57,6 @@ export class DeviceSession {
 
     const incoming: RawState = {
       quaternion: normalize(tupleToQuaternion(frame.q)),
-      linearAcceleration: tupleToVector3(frame.linAcc),
-      velocity: tupleToVector3(frame.vel),
-      displacement: tupleToVector3(frame.disp),
       t: frame.t,
     };
     const prev = this.raw;
@@ -76,9 +65,6 @@ export class DeviceSession {
       prev && this.smoothing > 0
         ? {
             quaternion: slerp(prev.quaternion, incoming.quaternion, f),
-            linearAcceleration: lerp(prev.linearAcceleration, incoming.linearAcceleration, f),
-            velocity: lerp(prev.velocity, incoming.velocity, f),
-            displacement: lerp(prev.displacement, incoming.displacement, f),
             t: incoming.t,
           }
         : incoming;
@@ -89,10 +75,6 @@ export class DeviceSession {
       seq: frame.seq,
       t: next.t,
       quaternion: this.applyReference(next.quaternion),
-      linearAcceleration: next.linearAcceleration,
-      velocity: next.velocity,
-      displacement: next.displacement,
-      stationary: frame.stationary,
     };
     // Deltas use raw (pre-reference) orientations so recalibrating does not register as motion.
     const pose = createPose(parts, prev ? { quaternion: prev.quaternion, t: prev.t } : undefined);
@@ -102,7 +84,7 @@ export class DeviceSession {
   }
 
   /**
-   * Interpolates between the last two poses (slerp for orientation, lerp for vectors).
+   * Interpolates between the last two poses (slerp).
    * `t` is clamped to the interval; with a single pose that pose is returned.
    */
   interpolateAt(t: number): Pose | undefined {
@@ -117,10 +99,6 @@ export class DeviceSession {
         seq: b.seq,
         t,
         quaternion: slerp(a.quaternion, b.quaternion, f),
-        linearAcceleration: lerp(a.linearAcceleration, b.linearAcceleration, f),
-        velocity: lerp(a.velocity, b.velocity, f),
-        displacement: lerp(a.displacement, b.displacement, f),
-        stationary: b.stationary,
       },
       { quaternion: a.quaternion, t: a.t },
     );
