@@ -32,6 +32,16 @@ export interface GenericSensorProviderOptions {
    * denied or fails, tracking continues and samples simply omit `mag`.
    */
   magnetometer?: SensorConstructor | false;
+  /**
+   * Maximum age in ms of the last magnetometer reading that may still be attached to a sample as
+   * `mag`; older readings are omitted so a stalled sensor cannot keep pulling yaw toward a stale
+   * heading. Age is the sample time minus the reading time, both in the same clock (the sensor
+   * `timestamp`, or `now()` when it has none). Default 500: at the typical 10-60 Hz rate that
+   * tolerates several dropped readings and brief throttling (a phone turns well under a few
+   * degrees of heading error in that time), yet cuts off a real stall within half a second.
+   * Pass `Infinity` to never expire readings.
+   */
+  magnetometerMaxAgeMs?: number;
   /** Permissions API used by `requestPermission`. Default `navigator.permissions` when present. */
   permissions?: PermissionsLike;
   /** Fallback clock in ms when a sensor has no timestamp. Default `performance.now()`. */
@@ -61,11 +71,14 @@ export class GenericSensorProvider implements SensorProvider {
   private readonly Magnetometer: SensorConstructor | undefined;
   private readonly permissions: PermissionsLike | undefined;
   private readonly now: () => number;
+  private readonly magnetometerMaxAgeMs: number;
   private readonly onError: ((error: unknown) => void) | undefined;
   private readonly callbacks = new Set<(sample: ImuSample) => void>();
   private active: { sensor: SensorLike; type: string; listener: (e?: any) => void }[] = [];
   private lastGyro: Vector3 | null = null;
   private lastMag: Vector3 | null = null;
+  /** Time of `lastMag` in the same clock as sample `t`. */
+  private lastMagT = 0;
 
   constructor(options: GenericSensorProviderOptions = {}) {
     const g = globalThis as {
@@ -81,6 +94,7 @@ export class GenericSensorProvider implements SensorProvider {
       options.magnetometer === false ? undefined : 'magnetometer' in options ? options.magnetometer : g.Magnetometer;
     this.permissions = 'permissions' in options ? options.permissions : g.navigator?.permissions;
     this.now = options.now ?? (() => performance.now());
+    this.magnetometerMaxAgeMs = options.magnetometerMaxAgeMs ?? 500;
     this.onError = options.onError;
   }
 
@@ -113,11 +127,13 @@ export class GenericSensorProvider implements SensorProvider {
     const onAccel = () => {
       const a = readVector(accel);
       if (!a || !this.lastGyro) return;
+      const t = isNum(accel.timestamp) ? accel.timestamp : this.now();
+      const magFresh = this.lastMag !== null && t - this.lastMagT <= this.magnetometerMaxAgeMs;
       const sample: ImuSample = {
-        t: isNum(accel.timestamp) ? accel.timestamp : this.now(),
+        t,
         accel: a,
         gyro: this.lastGyro,
-        ...(this.lastMag ? { mag: this.lastMag } : {}),
+        ...(magFresh && this.lastMag ? { mag: this.lastMag } : {}),
       };
       for (const cb of [...this.callbacks]) cb(sample);
     };
@@ -149,6 +165,7 @@ export class GenericSensorProvider implements SensorProvider {
           type: 'reading',
           listener: () => {
             this.lastMag = readVector(sensor);
+            this.lastMagT = isNum(sensor.timestamp) ? sensor.timestamp : this.now();
           },
         },
         {

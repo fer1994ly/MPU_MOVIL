@@ -31,7 +31,7 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
       when sensor exists; provider works when it is absent or fails to start).
 - [x] T4 Bump PROTOCOL_VERSION to 2 (wire layout changed in T1); JSON and binary decoders reject
       frames with any other version (tests: legacy v1 frames rejected with a clear error).
-- [ ] T5 Bound magnetometer reading age in GenericSensorProvider: drop `mag` from a sample when the
+- [x] T5 Bound magnetometer reading age in GenericSensorProvider: drop `mag` from a sample when the
       last reading is older than a configurable max age (tests: stale reading omitted, fresh kept).
 
 ## Acceptance criteria
@@ -79,3 +79,8 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   error instead), v2 round-trip). GREEN after bumping PROTOCOL_VERSION to 2 and checking the version byte before length
   checks in BinaryCodec.decode (JSON uses validatePoseFrame). Fixtures updated to v2. README notes the version.
   `npm test`: 19 files, 191 tests passed. `npm run typecheck`: clean.
+- T5 done (follows T4 1e3ef61): RED observed in providers.test.ts "GenericSensorProvider magnetometer" (3 failing: stale
+  reading omitted at >500 ms, custom magnetometerMaxAgeMs respected, fallback-clock stamping when the reading has no
+  timestamp; the Infinity case passed already). GREEN after adding `magnetometerMaxAgeMs` (default 500 ms) and a
+  per-reading timestamp (sensor timestamp, else now()) compared with the sample t. README documents it.
+  `npm test`: 19 files, 195 tests passed. `npm run typecheck`: clean.

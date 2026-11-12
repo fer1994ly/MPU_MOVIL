@@ -268,6 +268,49 @@ describe('GenericSensorProvider magnetometer', () => {
     expect(h.mag().started).toBe(false);
   });
 
+  it('omits a stale magnetometer reading (older than 500 ms by default) and keeps a fresh one', async () => {
+    const h = setup();
+    await h.provider.start();
+    h.mag().reading(10, -20, 30, 100);
+    tick(h, 600); // exactly 500 ms old: still fresh
+    expect(h.samples[0]!.mag).toEqual({ x: 10, y: -20, z: 30 });
+    tick(h, 601); // 501 ms old: stale
+    expect('mag' in h.samples[1]!).toBe(false);
+    h.mag().reading(1, 2, 3, 650);
+    tick(h, 660);
+    expect(h.samples[2]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+  });
+
+  it('respects a custom magnetometerMaxAgeMs', async () => {
+    const h = setup({ magnetometerMaxAgeMs: 50 });
+    await h.provider.start();
+    h.mag().reading(1, 2, 3, 100);
+    tick(h, 150);
+    expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+    tick(h, 151);
+    expect('mag' in h.samples[1]!).toBe(false);
+  });
+
+  it('never expires readings when magnetometerMaxAgeMs is Infinity', async () => {
+    const h = setup({ magnetometerMaxAgeMs: Infinity });
+    await h.provider.start();
+    h.mag().reading(1, 2, 3, 100);
+    tick(h, 1_000_000);
+    expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+  });
+
+  it('stamps a magnetometer reading with the fallback clock when it has no timestamp', async () => {
+    let clock = 100;
+    const h = setup({ now: () => clock });
+    await h.provider.start();
+    h.mag().reading(1, 2, 3, null as unknown as number);
+    clock = 400;
+    tick(h, 450); // reading stamped at 100 by now(); 350 ms old
+    expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+    tick(h, 700); // 600 ms old
+    expect('mag' in h.samples[1]!).toBe(false);
+  });
+
   it('does not wait for the magnetometer: samples omit mag until it has a reading', async () => {
     const h = setup();
     await h.provider.start();
