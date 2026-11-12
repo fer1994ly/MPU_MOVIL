@@ -5,7 +5,7 @@ import { DeviceSession } from './device-session';
 const Z = { x: 0, y: 0, z: 1 };
 const deg = (d: number) => (d * Math.PI) / 180;
 const frame = (seq: number, t: number, q: Quaternion, over: Partial<PoseFrame> = {}): PoseFrame => ({
-  v: 1,
+  v: 2,
   deviceId: 'd1',
   seq,
   t,

@@ -29,6 +29,10 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
       6DOF behavior unchanged without mag).
 - [x] T3 Optional magnetometer in `GenericSensorProvider` + README notes (tests: samples carry `mag`
       when sensor exists; provider works when it is absent or fails to start).
+- [x] T4 Bump PROTOCOL_VERSION to 2 (wire layout changed in T1); JSON and binary decoders reject
+      frames with any other version (tests: legacy v1 frames rejected with a clear error).
+- [ ] T5 Bound magnetometer reading age in GenericSensorProvider: drop `mag` from a sample when the
+      last reading is older than a configurable max age (tests: stale reading omitted, fresh kept).
 
 ## Acceptance criteria
 - No displacement/velocity/linear acceleration anywhere in public API, protocol, server or demo.
@@ -64,3 +68,14 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   the optional Magnetometer (`magnetometer?: SensorConstructor | false` option, best-effort start). README
   documents MARG, Chrome flag `#enable-generic-sensor-extra-classes`, and DeviceMotion having no mag.
   `npm test`: 19 files, 187 tests passed. `npm run typecheck`: clean. All tasks complete.
+- Parent spot check: `npm test` 187 passed, `npm run typecheck` clean.
+- Native review (base 01e7733..e9bc145): risk medium, consent granted, lens review-reliability,
+  approved and acknowledged (authority burned). Advisory follow-ups (non-blocking):
+  - Binary/JSON wire layout changed while PROTOCOL_VERSION stays 1 (old/new peers indistinguishable).
+  - GenericSensorProvider attaches last mag reading with no age bound (stale heading if sensor stalls).
+- Next: decide on the follow-ups; PR chain strategy still to confirm before any PR.
+- T4 done (follows T3 e9bc145): RED observed in codecs.test.ts "protocol version 2" (5 failing: PROTOCOL_VERSION is 2,
+  JsonCodec/BinaryCodec reject legacy v1 frame with "version 1 ... expected 2" (binary one failed with a length mismatch
+  error instead), v2 round-trip). GREEN after bumping PROTOCOL_VERSION to 2 and checking the version byte before length
+  checks in BinaryCodec.decode (JSON uses validatePoseFrame). Fixtures updated to v2. README notes the version.
+  `npm test`: 19 files, 191 tests passed. `npm run typecheck`: clean.

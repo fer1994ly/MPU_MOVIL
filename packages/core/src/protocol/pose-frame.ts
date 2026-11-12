@@ -1,7 +1,11 @@
 import type { Quaternion } from '../domain/quaternion';
 import type { Vector3 } from '../domain/vector3';
 
-export const PROTOCOL_VERSION = 1 as const;
+/**
+ * Wire protocol version. Bumped to 2 when the motion fields were removed (JSON frame is
+ * {v, deviceId, seq, t, q}; binary header shrank from 66 to 29 bytes). Decoders reject any other version.
+ */
+export const PROTOCOL_VERSION = 2 as const;
 
 export type Vec3Tuple = [number, number, number];
 export type QuatTuple = [number, number, number, number];

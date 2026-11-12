@@ -131,6 +131,7 @@ Custom transports implement `ClientTransport` (client) or `ServerTransport` / `S
 
 - **World frame:** right-handed, **Z up**. With magnetometer data, +Y is magnetic north (X east); yaw 0 means the top edge points north. Without it, yaw is zero at the orientation the filter started in (gyro-relative, no compass).
 - **Device frame** (W3C convention): +X right of the screen, +Y towards the top edge, +Z out of the screen.
+- **Protocol version** is `2` (`PROTOCOL_VERSION`). Both codecs reject any frame with a different version (for example legacy v1 frames that carried motion fields) with an error naming the expected and received versions; upgrade clients and servers together.
 - **Quaternions** are `[x, y, z, w]` on the wire and `{ x, y, z, w }` in code, rotating device vectors into the world frame.
 - **Euler:** intrinsic Z-Y'-X'' (yaw, pitch, roll). `pose.euler` is in **degrees**, `pose.eulerRad` in radians. Counter-clockwise yaw seen from above is positive.
 - **`pose.forward`** is the direction the phone's **top edge** points (device +Y), `pose.up` the **screen normal** (device +Z), `pose.right` device +X, all in world coordinates. A phone flat on a table, screen up, at identity gives forward `(0, 1, 0)`, up `(0, 0, 1)`, right `(1, 0, 0)`.

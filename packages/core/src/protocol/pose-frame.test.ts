@@ -11,7 +11,7 @@ import {
 } from './pose-frame';
 
 const valid = () => ({
-  v: 1,
+  v: 2,
   deviceId: 'phone-1',
   seq: 7,
   t: 1234.5,
@@ -59,7 +59,7 @@ describe('validatePoseFrame', () => {
     ['null', null, /object/],
     ['a string', 'x', /object/],
     ['an array', [], /object/],
-    ['wrong version', { ...valid(), v: 2 }, /version/],
+    ['wrong version', { ...valid(), v: 1 }, /version 1.*expected 2/],
     ['missing version', { ...valid(), v: undefined }, /version/],
     ['empty deviceId', { ...valid(), deviceId: '' }, /deviceId/],
     ['numeric deviceId', { ...valid(), deviceId: 5 }, /deviceId/],

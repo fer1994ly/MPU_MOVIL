@@ -5,7 +5,7 @@ import { createPoseServer } from './factory';
 import type { Pose } from './domain/pose';
 
 const frame: PoseFrame = {
-  v: 1,
+  v: 2,
   deviceId: 'phone',
   seq: 0,
   t: 0,

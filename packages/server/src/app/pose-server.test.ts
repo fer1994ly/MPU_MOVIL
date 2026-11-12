@@ -9,7 +9,7 @@ const deg = (d: number) => (d * Math.PI) / 180;
 const frame = (deviceId: string, seq: number, yawDeg: number): PoseFrame => {
   const q = fromAxisAngle(Z, deg(yawDeg));
   return {
-    v: 1,
+    v: 2,
     deviceId,
     seq,
     t: seq * 10,

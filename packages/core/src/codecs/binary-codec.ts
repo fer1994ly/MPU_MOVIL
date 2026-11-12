@@ -1,6 +1,7 @@
 import type { FrameCodec, WireData } from '../ports';
 import {
   InvalidFrameError,
+  PROTOCOL_VERSION,
   validatePoseFrame,
   type PoseFrame,
   type QuatTuple,
@@ -71,6 +72,12 @@ export class BinaryCodec implements FrameCodec {
   decode(data: WireData): PoseFrame {
     if (typeof data === 'string') {
       throw new InvalidFrameError('Invalid frame: binary codec cannot decode a string payload');
+    }
+    // Check the version first: a legacy layout differs in size, so length errors would hide it.
+    if (data.byteLength > 0 && data[0] !== PROTOCOL_VERSION) {
+      throw new InvalidFrameError(
+        `Invalid frame: unsupported protocol version ${data[0]} (expected ${PROTOCOL_VERSION})`,
+      );
     }
     if (data.byteLength < HEADER_BYTES + 2) {
       throw new InvalidFrameError(`Invalid frame: payload too short (${data.byteLength} bytes)`);
