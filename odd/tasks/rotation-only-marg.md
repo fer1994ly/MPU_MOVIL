@@ -25,7 +25,7 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
 
 ## Tasks
 - [x] T1 Remove displacement/motion estimation end to end (core, client, server, demo, README).
-- [ ] T2 Madgwick MARG update using `mag` when present (tests: yaw converges to magnetic heading,
+- [x] T2 Madgwick MARG update using `mag` when present (tests: yaw converges to magnetic heading,
       6DOF behavior unchanged without mag).
 - [ ] T3 Optional magnetometer in `GenericSensorProvider` + README notes (tests: samples carry `mag`
       when sensor exists; provider works when it is absent or fails to start).
@@ -53,4 +53,9 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   client (6 failing: tracker still required an estimator). GREEN after removal.
   `npm test`: 19 files, 173 tests passed. `npm run typecheck`: clean.
   Binary codec layout shrank to 29-byte header (flags byte and 9 motion floats removed); PROTOCOL_VERSION stays 1.
-  Next: T2.
+  Commit a6c233b.
+- T2 done: RED observed in filters.test.ts "MadgwickFilter MARG" (4 failing: wrong initial yaw not pulled to
+  north, full orientation convergence, heading seed from mag, gyro-bias yaw drift rejection). GREEN after
+  implementing the MARG gradient step (+ heading seed on init). World frame with mag: +Y = magnetic north.
+  `npm test`: 19 files, 179 tests passed. `npm run typecheck`: clean. README yaw/frames notes updated.
+  Next: T3.

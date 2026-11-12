@@ -23,6 +23,8 @@ export interface ComplementaryOptions {
  * Complementary orientation filter: integrates the gyroscope, then nudges the tilt
  * (never the yaw) towards the gravity direction measured by the accelerometer by
  * a fraction `1 - alpha` per sample. Frames and units match `MadgwickFilter`.
+ * This filter is 6DOF only: a magnetometer reading in the sample is ignored, so yaw is relative to
+ * the starting heading and drifts. Use `MadgwickFilter` for magnetically referenced heading.
  */
 export class ComplementaryFilter implements OrientationFilter {
   private readonly alpha: number;

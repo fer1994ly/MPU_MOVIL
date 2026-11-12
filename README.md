@@ -119,7 +119,7 @@ Custom transports implement `ClientTransport` (client) or `ServerTransport` / `S
 
 ## Coordinate frames and units
 
-- **World frame:** right-handed, **Z up**. Yaw is zero at the orientation the filter started in (gyro-relative, no compass).
+- **World frame:** right-handed, **Z up**. With magnetometer data, +Y is magnetic north (X east); yaw 0 means the top edge points north. Without it, yaw is zero at the orientation the filter started in (gyro-relative, no compass).
 - **Device frame** (W3C convention): +X right of the screen, +Y towards the top edge, +Z out of the screen.
 - **Quaternions** are `[x, y, z, w]` on the wire and `{ x, y, z, w }` in code, rotating device vectors into the world frame.
 - **Euler:** intrinsic Z-Y'-X'' (yaw, pitch, roll). `pose.euler` is in **degrees**, `pose.eulerRad` in radians. Counter-clockwise yaw seen from above is positive.
@@ -129,7 +129,7 @@ Custom transports implement `ClientTransport` (client) or `ServerTransport` / `S
 ## Limitations
 
 - **Rotation only.** The library reports orientation, not position or displacement: double-integrating a phone IMU drifts within seconds, so it is deliberately not offered. The accelerometer is used only as the gravity reference for the orientation filters.
-- **Yaw drifts.** Without a magnetometer, heading comes from gyro integration only and slowly drifts. Pitch and roll are anchored by gravity and stay stable. Use calibrate to re-zero.
+- **Yaw drifts without a magnetometer.** `MadgwickFilter` runs MARG (gyro + accelerometer + magnetometer) when samples carry `mag`, which anchors yaw to magnetic north. Without `mag` it falls back to IMU mode: heading comes from gyro integration only and slowly drifts, while pitch and roll stay anchored by gravity. `ComplementaryFilter` is always 6DOF and ignores `mag`. Use calibrate to re-zero.
 - **HTTPS is required on mobile.** Sensor APIs only work in secure contexts, and an HTTPS page can only open `wss://` sockets (hence the Vite proxy in the demo).
 - **iOS needs a user gesture.** `DeviceMotionEvent.requestPermission()` must be called from a tap handler; call `tracker.start()` from a click.
 - Frames are dropped, not queued, while the connection is down.

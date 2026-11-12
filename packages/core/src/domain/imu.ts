@@ -8,6 +8,9 @@ export interface ImuSample {
   gyro: Vector3;
   /** Acceleration in m/s^2 in the device frame, including gravity. Used only as the gravity reference for orientation filters. */
   accel: Vector3;
-  /** Optional magnetic field reading (any consistent unit). */
+  /**
+   * Optional magnetic field reading in the device frame (microtesla for the Generic Sensor API).
+   * Only its direction is used. When present, `MadgwickFilter` uses it as a magnetic-north yaw reference.
+   */
   mag?: Vector3;
 }
