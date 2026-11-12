@@ -33,6 +33,8 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
       frames with any other version (tests: legacy v1 frames rejected with a clear error).
 - [x] T5 Bound magnetometer reading age in GenericSensorProvider: drop `mag` from a sample when the
       last reading is older than a configurable max age (tests: stale reading omitted, fresh kept).
+- [x] T6 Harden magnetometer age check in GenericSensorProvider: validate `magnetometerMaxAgeMs` and stamp
+      accel and mag readings from one consistent clock.
 
 ## Acceptance criteria
 - No displacement/velocity/linear acceleration anywhere in public API, protocol, server or demo.
@@ -84,3 +86,11 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   timestamp; the Infinity case passed already). GREEN after adding `magnetometerMaxAgeMs` (default 500 ms) and a
   per-reading timestamp (sensor timestamp, else now()) compared with the sample t. README documents it.
   `npm test`: 19 files, 195 tests passed. `npm run typecheck`: clean.
+- T6 done (follows T5 826b009; from advisory findings of the native review of 826b009): RED observed in providers.test.ts
+  "GenericSensorProvider magnetometer" (7 failing: constructor accepted NaN, -1, -Infinity, '500' and null; mixed-clock
+  cases accel-with-timestamp/mag-without and mag-with-timestamp/accel-without produced wrong freshness). GREEN after the
+  constructor throws RangeError unless the value is a number >= 0 or Infinity (default 500 kept for undefined), and the age
+  check uses one clock: sensor timestamps when both accel and mag readings carry one, otherwise now() sampled as each
+  reading arrives. Sample `t` semantics unchanged (accel timestamp, else now()). The T5 fallback-clock test was adjusted to
+  advance the injected clock (it relied on mixing domains). README updated.
+  `npm test`: 19 files, 208 tests passed. `npm run typecheck`: clean.

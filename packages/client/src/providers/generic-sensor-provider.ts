@@ -35,8 +35,10 @@ export interface GenericSensorProviderOptions {
   /**
    * Maximum age in ms of the last magnetometer reading that may still be attached to a sample as
    * `mag`; older readings are omitted so a stalled sensor cannot keep pulling yaw toward a stale
-   * heading. Age is the sample time minus the reading time, both in the same clock (the sensor
-   * `timestamp`, or `now()` when it has none). Default 500: at the typical 10-60 Hz rate that
+   * heading. Age is measured in one clock domain: the sensor `timestamp`s when both the
+   * accelerometer and magnetometer readings carry one, otherwise `now()` sampled when each reading
+   * arrives (so clock domains are never mixed). Must be a number >= 0 or `Infinity`; anything else
+   * throws a `RangeError`. Default 500: at the typical 10-60 Hz rate that
    * tolerates several dropped readings and brief throttling (a phone turns well under a few
    * degrees of heading error in that time), yet cuts off a real stall within half a second.
    * Pass `Infinity` to never expire readings.
@@ -77,8 +79,10 @@ export class GenericSensorProvider implements SensorProvider {
   private active: { sensor: SensorLike; type: string; listener: (e?: any) => void }[] = [];
   private lastGyro: Vector3 | null = null;
   private lastMag: Vector3 | null = null;
-  /** Time of `lastMag` in the same clock as sample `t`. */
-  private lastMagT = 0;
+  /** Sensor `timestamp` of `lastMag`, or null when the reading had none. */
+  private lastMagSensorT: number | null = null;
+  /** `now()` when `lastMag` arrived; the fallback clock for the age check. */
+  private lastMagNow = 0;
 
   constructor(options: GenericSensorProviderOptions = {}) {
     const g = globalThis as {
@@ -94,7 +98,11 @@ export class GenericSensorProvider implements SensorProvider {
       options.magnetometer === false ? undefined : 'magnetometer' in options ? options.magnetometer : g.Magnetometer;
     this.permissions = 'permissions' in options ? options.permissions : g.navigator?.permissions;
     this.now = options.now ?? (() => performance.now());
-    this.magnetometerMaxAgeMs = options.magnetometerMaxAgeMs ?? 500;
+    const maxAge = options.magnetometerMaxAgeMs === undefined ? 500 : options.magnetometerMaxAgeMs;
+    if (typeof maxAge !== 'number' || Number.isNaN(maxAge) || maxAge < 0) {
+      throw new RangeError(`magnetometerMaxAgeMs must be a number >= 0 or Infinity, got ${String(maxAge)}`);
+    }
+    this.magnetometerMaxAgeMs = maxAge;
     this.onError = options.onError;
   }
 
@@ -128,7 +136,13 @@ export class GenericSensorProvider implements SensorProvider {
       const a = readVector(accel);
       if (!a || !this.lastGyro) return;
       const t = isNum(accel.timestamp) ? accel.timestamp : this.now();
-      const magFresh = this.lastMag !== null && t - this.lastMagT <= this.magnetometerMaxAgeMs;
+      // Single clock domain for the age check: sensor timestamps only when both sides have one,
+      // otherwise now() at reading time on both sides. Sample `t` keeps its own semantics.
+      const magAge =
+        isNum(accel.timestamp) && this.lastMagSensorT !== null
+          ? accel.timestamp - this.lastMagSensorT
+          : this.now() - this.lastMagNow;
+      const magFresh = this.lastMag !== null && magAge <= this.magnetometerMaxAgeMs;
       const sample: ImuSample = {
         t,
         accel: a,
@@ -165,7 +179,8 @@ export class GenericSensorProvider implements SensorProvider {
           type: 'reading',
           listener: () => {
             this.lastMag = readVector(sensor);
-            this.lastMagT = isNum(sensor.timestamp) ? sensor.timestamp : this.now();
+            this.lastMagSensorT = isNum(sensor.timestamp) ? sensor.timestamp : null;
+            this.lastMagNow = this.now();
           },
         },
         {

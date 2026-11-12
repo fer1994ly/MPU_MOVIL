@@ -305,10 +305,70 @@ describe('GenericSensorProvider magnetometer', () => {
     await h.provider.start();
     h.mag().reading(1, 2, 3, null as unknown as number);
     clock = 400;
-    tick(h, 450); // reading stamped at 100 by now(); 350 ms old
+    tick(h, 450); // reading stamped at 100 by now(); 300 ms old in the fallback clock
     expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
-    tick(h, 700); // 600 ms old
+    clock = 700;
+    tick(h, 750); // 600 ms old
     expect('mag' in h.samples[1]!).toBe(false);
+  });
+
+  describe('magnetometerMaxAgeMs validation', () => {
+    const make = (v: unknown) => () =>
+      new GenericSensorProvider({
+        accelerometer: FakeAccelerometer,
+        gyroscope: FakeGyroscope,
+        magnetometerMaxAgeMs: v as number,
+      });
+    it.each([NaN, -1, -Infinity, '500', null])('rejects %s with a RangeError', (v) => {
+      expect(make(v)).toThrow(RangeError);
+      expect(make(v)).toThrow(/magnetometerMaxAgeMs/);
+    });
+    it.each([0, 1, 500, Infinity])('accepts %s', (v) => {
+      expect(make(v)).not.toThrow();
+    });
+    it('keeps the 500 ms default when undefined', () => {
+      expect(make(undefined)).not.toThrow();
+    });
+    it('0 only keeps a reading with the exact same time', async () => {
+      const h = setup({ magnetometerMaxAgeMs: 0 });
+      await h.provider.start();
+      h.mag().reading(1, 2, 3, 100);
+      tick(h, 100);
+      expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+      tick(h, 101);
+      expect('mag' in h.samples[1]!).toBe(false);
+    });
+  });
+
+  describe('single clock for the age check', () => {
+    it('accel has a sensor timestamp but mag does not: age comes from now() on both sides', async () => {
+      let clock = 100;
+      const h = setup({ now: () => clock });
+      await h.provider.start();
+      h.mag().reading(1, 2, 3, null as unknown as number); // read at now() = 100
+      clock = 300;
+      tick(h, 1_000_000); // sensor clock is unrelated to now(); 200 ms old
+      expect(h.samples[0]!.t).toBe(1_000_000);
+      expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+      clock = 700;
+      tick(h, 1_000_001); // 600 ms old
+      expect('mag' in h.samples[1]!).toBe(false);
+    });
+
+    it('mag has a sensor timestamp but accel does not: age comes from now() on both sides', async () => {
+      let clock = 100;
+      const h = setup({ now: () => clock });
+      await h.provider.start();
+      h.mag().reading(1, 2, 3, 1_000_000); // read at now() = 100
+      clock = 300;
+      h.gyro().reading(0.1, 0.2, 0.3, 0);
+      h.accel().reading(0, 0, 9.8, null as unknown as number);
+      expect(h.samples[0]!.t).toBe(300);
+      expect(h.samples[0]!.mag).toEqual({ x: 1, y: 2, z: 3 });
+      clock = 700;
+      h.accel().reading(0, 0, 9.8, null as unknown as number);
+      expect('mag' in h.samples[1]!).toBe(false);
+    });
   });
 
   it('does not wait for the magnetometer: samples omit mag until it has a reading', async () => {
