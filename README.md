@@ -62,7 +62,7 @@ import { createBrowserTracker } from '@mpu-movil/client';
 
 const tracker = createBrowserTracker({ url: 'wss://my-host/pose', codec: 'binary' });
 button.onclick = () => tracker.start(); // must run inside a user gesture (iOS)
-tracker.on('pose', ({ orientation }) => { /* local preview */ });
+tracker.on('pose', ({ orientation, magnetometer }) => { /* local preview; magnetometer = heading is magnetically corrected */ });
 tracker.calibrate(); // report orientation relative to "now"
 ```
 

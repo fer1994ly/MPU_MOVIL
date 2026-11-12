@@ -11,7 +11,7 @@ import {
   type Quaternion,
 } from '@mpu-movil/core';
 import { ComplementaryFilter } from './complementary-filter';
-import { MadgwickFilter } from './madgwick-filter';
+import { MadgwickFilter, hasUsableMagnetometer } from './madgwick-filter';
 
 const G = 9.80665;
 const DT = 10; // ms (100 Hz)
@@ -180,5 +180,15 @@ describe('MadgwickFilter MARG (gyro + accel + mag)', () => {
       expect(Number.isFinite(q.x + q.y + q.z + q.w)).toBe(true);
       expect(norm(q)).toBeCloseTo(1, 6);
     });
+  });
+});
+
+describe('hasUsableMagnetometer', () => {
+  it('accepts only present, finite, non-zero vectors', () => {
+    expect(hasUsableMagnetometer({ mag: { x: 1, y: 0, z: 0 } })).toBe(true);
+    expect(hasUsableMagnetometer({})).toBe(false);
+    expect(hasUsableMagnetometer({ mag: { x: 0, y: 0, z: 0 } })).toBe(false);
+    expect(hasUsableMagnetometer({ mag: { x: Infinity, y: 0, z: 0 } })).toBe(false);
+    expect(hasUsableMagnetometer({ mag: { x: NaN, y: 1, z: 1 } })).toBe(false);
   });
 });

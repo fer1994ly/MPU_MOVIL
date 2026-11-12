@@ -27,6 +27,11 @@ function unit(v: Vector3): Vector3 | null {
   return { x: v.x / n, y: v.y / n, z: v.z / n };
 }
 
+/** True when the sample carries a magnetometer vector Madgwick can use (present, finite, non-zero). */
+export function hasUsableMagnetometer(sample: { mag?: Vector3 }): boolean {
+  return sample.mag !== undefined && unit(sample.mag) !== null;
+}
+
 /**
  * Rotates `q` about world Z so the horizontal part of the measured field (unit `mag`, device frame)
  * points to world +Y (magnetic north). Tilt is untouched. No-op when the field is vertical.

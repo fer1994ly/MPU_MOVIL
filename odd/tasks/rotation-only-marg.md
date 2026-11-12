@@ -35,6 +35,9 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
       last reading is older than a configurable max age (tests: stale reading omitted, fresh kept).
 - [x] T6 Harden magnetometer age check in GenericSensorProvider: validate `magnetometerMaxAgeMs` and stamp
       accel and mag readings from one consistent clock.
+- [x] T7 Magnetometer indicator in the demo: `PoseUpdate.magnetometer` (true when the sample carried a usable mag
+      vector, shared `hasUsableMagnetometer` predicate) plus a three-state phone-side badge (not available / no data /
+      active) derived by a tested pure module.
 
 ## Acceptance criteria
 - No displacement/velocity/linear acceleration anywhere in public API, protocol, server or demo.
@@ -94,3 +97,8 @@ orientation uses Madgwick MARG (gyro + accel + mag) when available, falling back
   reading arrives. Sample `t` semantics unchanged (accel timestamp, else now()). The T5 fallback-clock test was adjusted to
   advance the injected clock (it relied on mixing domains). README updated.
   `npm test`: 19 files, 208 tests passed. `npm run typecheck`: clean.
+- T7 done: RED observed (3 failing: PoseUpdate.magnetometer true/false in pose-tracker.test.ts, hasUsableMagnetometer in
+  filters.test.ts; magnetometer.test.ts failed to load). GREEN after exporting `hasUsableMagnetometer` from the Madgwick
+  module (same predicate as the filter), adding the flag to `pose` events, `examples/browser-demo/src/magnetometer.ts`
+  (state derivation, 1 s window) and the badge in main.ts/index.html. PC viewer unchanged (flag is not on the wire).
+  `npm test`: 20 files, 216 tests passed. `npm run typecheck`: clean. `npm run build`: ok.
