@@ -15,8 +15,8 @@ Branch: `fix/ios-devicemotion-axes`. Delivery: ask-on-risk → user chose single
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | T1 | S2 | inline (one understood change; no writer trigger) | done | RED: iOS simulation 113.6° off vs Android passing; GREEN: 194/194 vitest, typecheck clean. Commit `b4c9f12`; RDD assess: medium, `under_budget` (pending in slice) |
-| T2 | S1, S2 | inline (depends on T1; no writer trigger) | done | Real iOS Simulator Safari 18.4: before fix 180/155.3/178.6/111.8/108.1°, after fix ≤ 0.08° (2/2 runs). Android Chromium ≤ 0.15° (3/3 + 2/2 runs). Playwright WebKit project not run: browser download stalled twice at 81 MB. Risk: item 5 (new devDependency) → independent verifier ran (L10). Commit: see L11 |
-| T3 | S3 | inline | pending | User choice (2026-11-17): "Push branch, one PR" |
+| T2 | S1, S2 | inline (depends on T1; no writer trigger) | done | Real iOS Simulator Safari 18.4: before fix 180/155.3/178.6/111.8/108.1°, after fix ≤ 0.08° (2/2 runs). Android Chromium ≤ 0.15° (3/3 + 2/2 runs). Playwright WebKit project not run: browser download stalled twice at 81 MB. Risk: item 5 (new devDependency) → independent verifier ran (L10). Commit `d33f1e2` |
+| T3 | S3 | inline | done | Pushed `fix/ios-devicemotion-axes`; PR https://github.com/fer1994ly/MPU_MOVIL/pull/2 (b4c9f12 + d33f1e2) |
 
 Forecast: about 470 authored changed lines (T1 ≈ 300 incl. tests and simulator, T2 ≈ 170) → over 400 → ask-on-risk applies at publish time.
 
@@ -32,4 +32,5 @@ Forecast: about 470 authored changed lines (T1 ≈ 300 incl. tests and simulator
 - **L8** Simulator findings: safaridriver's Element Click never reaches page listeners on the iOS Simulator, so the test taps in-page; and it must wait for the demo script to attach handlers (URL field filled) or the tap is lost.
 - **L9** Before/after on the real Simulator, per step (flat, tilt 60°, roll 45°, turn 90°, tilt back 30°): main = 180 / 155.28 / 178.61 / 111.82 / 108.07°; fix = 0 / 0.08 / 0.08 / 0.02 / 0.06°. Android control (Chromium, W3C): 0 / 0.03 / 0.06 / 0.18 / 0.08°.
 - **L10** Independent verifier (Risk item 5): S2 met; S1 blocked by an E2E harness flaw: the viewer relay broadcasts every phone, and a real phone (192.168.1.34) streaming at the same time made android-chrome fail 3/3. Fixed: the viewer keeps poses per device, ignores devices already streaming before Start (after a 1 s listen), and each check waits for a pose newer than its slice. Also pinned `@playwright/test` to exact `1.56.1` and documented `npx playwright install webkit chromium`. Re-run with the real phone still streaming: iphone-simulator 2/2, android-chrome 3/3 + 2/2 pass. Not fixed (advisory): the `'ios'` mapping is not tied to an iOS version; the `'w3c'` override is documented.
-- **L11** T2 committed as the work-unit commit after these checks.
+- **L11** T2 committed as `d33f1e2`. RDD assess of the slice main..d33f1e2 (untracked `.claude/` excluded): medium, `review_due: false`, `under_budget` (707 changed lines). No RDD review started.
+- **L12** Delivery: single PR #2 (user choice). Open checks: Playwright WebKit project not run (download stalled); no physical-iPhone test yet. Next step: user tests on a real iPhone, then merges PR #2.
