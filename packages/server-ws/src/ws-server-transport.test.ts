@@ -114,9 +114,14 @@ describe('WsServerTransport', () => {
   it('close() terminates connected clients', async () => {
     const t = new WsServerTransport({ port: 0 });
     let closed = 0;
-    t.onConnection((c) => c.onClose(() => closed++));
+    let accepted = 0;
+    t.onConnection((c) => {
+      accepted++;
+      c.onClose(() => closed++);
+    });
     await t.listen();
     const ws = await connect(`ws://127.0.0.1:${t.port}`);
+    await until(() => accepted === 1); // the client can see 'open' before the server's 'connection'
     const clientClosed = new Promise<void>((r) => ws.once('close', () => r()));
     await t.close();
     await clientClosed;
