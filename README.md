@@ -85,7 +85,7 @@ Client (`@mpu-movil/client`)
 | --- | --- |
 | `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url` or `transport` (any `ClientTransport`, which takes precedence), `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`, `deviceMotionConvention`, `smoothing`. |
 | `createBrowserViewer({ url } \| { transport })` | Builds a `PoseViewer` over a WebSocket or a custom transport. |
-| `PoseViewer` | Display side: `start()` subscribes, `stop()`, `devices()`, `getDevice(id)`, `on('pose' \| 'disconnect' \| 'status' \| 'error')`. Poses carry `deviceId, seq, t, orientation, euler` (degrees). |
+| `PoseViewer` | Display side: `start()` subscribes, `stop()`, `devices()`, `getDevice(id)`, `on('pose' \| 'disconnect' \| 'status' \| 'error')`. Poses carry `deviceId, seq, t, orientation, euler` (degrees). When its transport drops it forgets every device (emitting `disconnect`), then rebuilds the list from fresh poses after reconnecting. |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
 | `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. `DeviceMotionProvider({ convention })` normalises iOS WebKit's axis order and sign (`'auto'` default, `'ios'`, `'w3c'`). |
@@ -96,7 +96,7 @@ Server (`@mpu-movil/server`, transport-agnostic)
 
 | Name | Purpose |
 | --- | --- |
-| `PoseServer({ transport, codec, smoothing? })` | Use case. `on('connect' \| 'pose' \| 'disconnect' \| 'error')`, `getSession(id)`, `sessions()`, `start()`, `stop()`. `codec` is a `FrameCodec` or `'auto'` (text is JSON, bytes are binary). Connections that send a viewer `subscribe` receive every pose and device disconnect. |
+| `PoseServer({ transport, codec, smoothing?, viewers? })` | Use case. `on('connect' \| 'pose' \| 'disconnect' \| 'subscribe' \| 'error')`, `getSession(id)`, `sessions()`, `start()`, `stop()`. `codec` is a `FrameCodec` or `'auto'` (text is JSON, bytes are binary). Connections that send a viewer `subscribe` receive every pose and device disconnect; `viewers` is `true` (default), `false` (relay off) or a predicate `(connection) => boolean` to authorise viewers. |
 | `Pose` | Immutable, computed once per frame: `deviceId, seq, t, quaternion, euler (deg), eulerRad, forward, up, right, deltaRotationDeg, angularVelocityDegPerSec, relativeTo(ref)`. |
 | `DeviceSession` | Last pose, `smoothing`, `interpolateAt(t)`, `setReference()` / `clearReference()` (server-side calibration). Frames with `seq <= last` are dropped. |
 | `InMemoryTransportHub` | Linked client and server transports for tests and simulations. |

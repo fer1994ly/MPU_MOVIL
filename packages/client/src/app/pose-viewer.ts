@@ -58,10 +58,20 @@ export class PoseViewer {
     const { transport } = this.deps;
     this.offStatus = transport.onStatus((status) => {
       if (status === 'open') transport.send(encodeViewerMessage({ v: VIEWER_PROTOCOL_VERSION, type: 'subscribe' }));
+      // Disconnects that happen while this viewer is offline are never relayed, so start over.
+      if (status === 'closed' || status === 'error') this.forgetAll();
       this.emit('status', status);
     });
     this.offMessage = transport.onMessage((data) => this.handle(data));
-    await transport.connect();
+    try {
+      await transport.connect();
+    } catch (error) {
+      this.offMessage();
+      this.offMessage = undefined;
+      this.offStatus();
+      this.offStatus = undefined;
+      throw error;
+    }
   }
 
   stop(): void {
@@ -71,6 +81,7 @@ export class PoseViewer {
     this.offStatus();
     this.offStatus = undefined;
     this.deps.transport.close();
+    this.forgetAll();
     this.emit('status', 'closed');
   }
 
@@ -89,6 +100,12 @@ export class PoseViewer {
     return () => {
       set.delete(callback);
     };
+  }
+
+  private forgetAll(): void {
+    const ids = [...this.latest.keys()];
+    this.latest.clear();
+    for (const id of ids) this.emit('disconnect', id);
   }
 
   private handle(data: WireData): void {

@@ -101,4 +101,30 @@ describe('PoseViewer', () => {
     transport.receive(encodeViewerMessage(poseMessage('a', 0)));
     expect(errors).toHaveLength(1);
   });
+
+  it('forgets every device when the transport drops, since disconnects during the outage are never seen', async () => {
+    const { transport, viewer } = await setup();
+    const gone: string[] = [];
+    viewer.on('disconnect', (id) => gone.push(id));
+    transport.receive(encodeViewerMessage(poseMessage('a', 0)));
+    transport.receive(encodeViewerMessage(poseMessage('b', 0)));
+    transport.setStatus('closed');
+    expect(viewer.devices()).toEqual([]);
+    expect(gone).toEqual(['a', 'b']);
+  });
+
+  it('can start again after a failed connect', async () => {
+    const transport = new FakeClientTransport();
+    let fail = true;
+    const connect = transport.connect.bind(transport);
+    transport.connect = async () => {
+      if (fail) throw new Error('offline');
+      return connect();
+    };
+    const viewer = new PoseViewer({ transport });
+    await expect(viewer.start()).rejects.toThrow('offline');
+    fail = false;
+    await viewer.start();
+    expect(transport.sent).toHaveLength(1);
+  });
 });

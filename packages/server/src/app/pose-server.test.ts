@@ -255,5 +255,54 @@ describe('PoseServer', () => {
       expect(errors).toHaveLength(1);
       expect((errors[0] as Error).name).toBe('InvalidViewerMessageError');
     });
+
+    it('emits subscribe when a connection becomes a viewer', async () => {
+      const { hub, server } = await setup();
+      const subs: string[] = [];
+      server.on('subscribe', (id) => subs.push(id));
+      const viewer = hub.createClientTransport();
+      await viewer.connect();
+      viewer.send(subscribe);
+      expect(subs).toEqual(['mem-2']);
+    });
+
+    it('lets the embedder refuse viewers', async () => {
+      const hub = new InMemoryTransportHub();
+      const asked: string[] = [];
+      const server = new PoseServer({
+        transport: hub.server,
+        codec: 'auto',
+        viewers: (connection) => {
+          asked.push(connection.id);
+          return false;
+        },
+      });
+      const errors: unknown[] = [];
+      server.on('error', (e) => errors.push(e));
+      await server.start();
+      const client = hub.createClientTransport();
+      await client.connect();
+      const viewer = hub.createClientTransport();
+      const got: WireData[] = [];
+      viewer.onMessage((d) => got.push(d));
+      await viewer.connect();
+      viewer.send(subscribe);
+      client.send(json.encode(frame('d1', 0, 0)));
+      expect(asked).toEqual(['mem-2']);
+      expect(got).toEqual([]);
+      expect(String(errors[0])).toMatch(/refused/);
+    });
+
+    it('disables the relay entirely with viewers: false', async () => {
+      const hub = new InMemoryTransportHub();
+      const server = new PoseServer({ transport: hub.server, codec: 'auto', viewers: false });
+      const errors: unknown[] = [];
+      server.on('error', (e) => errors.push(e));
+      await server.start();
+      const viewer = hub.createClientTransport();
+      await viewer.connect();
+      viewer.send(subscribe);
+      expect(errors).toHaveLength(1);
+    });
   });
 });

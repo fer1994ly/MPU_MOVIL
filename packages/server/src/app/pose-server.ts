@@ -19,6 +19,11 @@ export interface PoseServerDeps {
   codec: FrameCodec | 'auto';
   /** Smoothing factor in [0, 1) applied by every device session. Default 0 (off). */
   smoothing?: number;
+  /**
+   * Which connections may subscribe as viewers and receive every device's poses. `true` (default)
+   * accepts all, `false` disables the relay, or pass a predicate (e.g. check a token or origin).
+   */
+  viewers?: boolean | ((connection: ServerConnection) => boolean);
 }
 
 interface Events {
@@ -27,6 +32,8 @@ interface Events {
   pose: (pose: Pose, session: DeviceSession) => void;
   /** A connection bound to a device closed. The session is kept. */
   disconnect: (deviceId: string, session: DeviceSession) => void;
+  /** A connection subscribed as a viewer and now receives every pose. */
+  subscribe: (connectionId: string) => void;
   /** Invalid frames, listener exceptions and protocol violations. The connection stays open. */
   error: (error: unknown, connectionId: string) => void;
 }
@@ -61,6 +68,7 @@ export class PoseServer {
     connect: new Set(),
     pose: new Set(),
     disconnect: new Set(),
+    subscribe: new Set(),
     error: new Set(),
   };
   private offConnection: (() => void) | undefined;
@@ -185,10 +193,24 @@ export class PoseServer {
       this.emit('error', new Error(`Connection ${connection.id} sent a server-only viewer message "${message.type}"`), connection.id);
     } else if (boundId !== undefined) {
       this.emit('error', new Error(`Connection ${connection.id} is bound to device "${boundId}" and cannot subscribe as a viewer`), connection.id);
+    } else if (!this.acceptsViewer(connection)) {
+      this.emit('error', new Error(`Connection ${connection.id} was refused as a viewer`), connection.id);
     } else {
       this.viewers.set(connection.id, connection);
+      this.emit('subscribe', connection.id);
     }
     return true;
+  }
+
+  private acceptsViewer(connection: ServerConnection): boolean {
+    const policy = this.deps.viewers ?? true;
+    if (typeof policy === 'boolean') return policy;
+    try {
+      return policy(connection);
+    } catch (error) {
+      this.emit('error', error, connection.id);
+      return false;
+    }
   }
 
   private broadcast(data: WireData): void {

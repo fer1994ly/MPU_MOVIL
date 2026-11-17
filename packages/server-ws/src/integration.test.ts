@@ -178,6 +178,8 @@ describe('tracker -> server -> viewer integration', () => {
     const server = new PoseServer({ transport, codec: 'auto' });
     const poses: Pose[] = [];
     server.on('pose', (p) => poses.push(p));
+    let subscribed = false;
+    server.on('subscribe', () => (subscribed = true));
     await server.start();
     cleanups.push(() => server.stop());
     const url = `ws://127.0.0.1:${transport.port}/pose`;
@@ -199,8 +201,7 @@ describe('tracker -> server -> viewer integration', () => {
     const tracker = makeTracker(client, new BinaryCodec(), provider);
     await tracker.start();
     cleanups.push(() => tracker.stop());
-    await until(() => open);
-    await new Promise((r) => setTimeout(r, 20)); // let the server register the viewer's subscribe
+    await until(() => open && subscribed);
 
     feed(provider, 101, true);
     await until(() => seen.length === 101);
