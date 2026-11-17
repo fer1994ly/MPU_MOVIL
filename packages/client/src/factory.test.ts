@@ -85,6 +85,13 @@ describe('resolveProvider', () => {
     expect(() => resolveProvider('auto', undefined, {})).toThrow(/no supported sensor api/i);
   });
 
+  it('forwards the DeviceMotion axis convention (default auto -> w3c off iOS)', () => {
+    const scope = { DeviceMotionEvent: class {} };
+    expect((resolveProvider('auto', undefined, scope) as DeviceMotionProvider).convention).toBe('w3c');
+    expect((resolveProvider('auto', undefined, scope, 'ios') as DeviceMotionProvider).convention).toBe('ios');
+    expect((resolveProvider('devicemotion', undefined, {}, 'ios') as DeviceMotionProvider).convention).toBe('ios');
+  });
+
   it('honours explicit choices and forwards the frequency', () => {
     expect(resolveProvider('devicemotion', undefined, {})).toBeInstanceOf(DeviceMotionProvider);
     expect(resolveProvider('generic', 30, {})).toBeInstanceOf(GenericSensorProvider);

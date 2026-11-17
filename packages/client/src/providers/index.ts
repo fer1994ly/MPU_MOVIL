@@ -1,6 +1,9 @@
 export {
   DeviceMotionProvider,
+  isAppleMobile,
+  type DeviceMotionConvention,
   type DeviceMotionProviderOptions,
+  type NavigatorLike,
   type DeviceMotionEventLike,
   type MotionEventTarget,
 } from './device-motion-provider';

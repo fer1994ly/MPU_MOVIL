@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ImuSample } from '@mpu-movil/core';
-import { DeviceMotionProvider } from './device-motion-provider';
+import { DeviceMotionProvider, isAppleMobile } from './device-motion-provider';
 import { GenericSensorProvider } from './generic-sensor-provider';
 import { isDeviceMotionSupported, isGenericSensorSupported } from './support';
 
@@ -43,6 +43,36 @@ describe('DeviceMotionProvider', () => {
     expect(s.gyro.z).toBeCloseTo(Math.PI, 9);
     expect(s.gyro.x).toBeCloseTo(Math.PI / 2, 9);
     expect(s.gyro.y).toBeCloseTo(Math.PI / 4, 9);
+  });
+
+  it('maps iOS WebKit values (alpha/beta/gamma = X/Y/Z, inverted accel) to the W3C device frame', async () => {
+    const target = new FakeTarget();
+    const provider = new DeviceMotionProvider({ target, convention: 'ios' });
+    const samples: ImuSample[] = [];
+    provider.onSample((s) => samples.push(s));
+    await provider.start();
+    target.emit('devicemotion', motion({ accelerationIncludingGravity: { x: 1, y: 2, z: -9.8 } }));
+    const s = samples[0]!;
+    expect(s.accel).toEqual({ x: -1, y: -2, z: 9.8 });
+    expect(s.gyro.x).toBeCloseTo(Math.PI, 9);
+    expect(s.gyro.y).toBeCloseTo(Math.PI / 2, 9);
+    expect(s.gyro.z).toBeCloseTo(Math.PI / 4, 9);
+  });
+
+  it('auto-detects the iOS convention from the navigator', () => {
+    const iphone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15' };
+    const android = { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0.0.0 Mobile Safari/537.36' };
+    expect(new DeviceMotionProvider({ target: new FakeTarget(), navigator: iphone }).convention).toBe('ios');
+    expect(new DeviceMotionProvider({ target: new FakeTarget(), navigator: android }).convention).toBe('w3c');
+    expect(new DeviceMotionProvider({ target: new FakeTarget(), navigator: undefined }).convention).toBe('w3c');
+    expect(new DeviceMotionProvider({ target: new FakeTarget(), navigator: iphone, convention: 'w3c' }).convention).toBe('w3c');
+  });
+
+  it('isAppleMobile recognises iPhone, iPad and iPadOS desktop-mode, but not a Mac', () => {
+    expect(isAppleMobile({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)' })).toBe(true);
+    expect(isAppleMobile({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 })).toBe(true);
+    expect(isAppleMobile({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0 })).toBe(false);
+    expect(isAppleMobile(undefined)).toBe(false);
   });
 
   it('falls back to the injected clock when the event has no timeStamp', async () => {

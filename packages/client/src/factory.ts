@@ -3,6 +3,7 @@ import { PoseTracker } from './app/pose-tracker';
 import { ComplementaryFilter, MadgwickFilter } from './fusion';
 import {
   DeviceMotionProvider,
+  type DeviceMotionConvention,
   GenericSensorProvider,
   isDeviceMotionSupported,
   isGenericSensorSupported,
@@ -27,6 +28,11 @@ export interface BrowserTrackerOptions {
   codec?: 'json' | 'binary';
   /** Maximum frames per second. Default 30. */
   sendRateHz?: number;
+  /**
+   * Axis/sign layout of `devicemotion` values. Default `'auto'`: iOS WebKit's layout on iPhone/iPad,
+   * the W3C layout elsewhere.
+   */
+  deviceMotionConvention?: DeviceMotionConvention;
   /** Sensor sampling frequency in Hz for the Generic Sensor API. Default 60. */
   sensorFrequencyHz?: number;
   /** WebSocket constructor override (tests, non-browser runtimes). Default `globalThis.WebSocket`. */
@@ -38,12 +44,14 @@ export function resolveProvider(
   choice: ProviderChoice,
   frequency?: number,
   scope: object = globalThis,
+  convention: DeviceMotionConvention = 'auto',
 ): SensorProvider {
   const generic = () => new GenericSensorProvider(frequency === undefined ? {} : { frequency });
+  const deviceMotion = () => new DeviceMotionProvider({ convention });
   if (choice === 'generic') return generic();
-  if (choice === 'devicemotion') return new DeviceMotionProvider();
+  if (choice === 'devicemotion') return deviceMotion();
   if (isGenericSensorSupported(scope)) return generic();
-  if (isDeviceMotionSupported(scope)) return new DeviceMotionProvider();
+  if (isDeviceMotionSupported(scope)) return deviceMotion();
   throw new Error('No supported sensor API found (need Generic Sensor API or DeviceMotion)');
 }
 
@@ -56,7 +64,7 @@ const randomId = (): string => {
 /** Builds a `PoseTracker` wired with browser defaults: sensors -> filter -> codec -> WebSocket. */
 export function createBrowserTracker(options: BrowserTrackerOptions): PoseTracker {
   const choice = options.provider ?? 'auto';
-  const provider = typeof choice === 'string' ? resolveProvider(choice, options.sensorFrequencyHz) : choice;
+  const provider = typeof choice === 'string' ? resolveProvider(choice, options.sensorFrequencyHz, globalThis, options.deviceMotionConvention) : choice;
   return new PoseTracker({
     provider,
     filter: options.filter === 'complementary' ? new ComplementaryFilter() : new MadgwickFilter(),
