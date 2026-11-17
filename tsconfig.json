@@ -2,12 +2,15 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "jsx": "react-jsx",
     "baseUrl": ".",
     "paths": {
       "@mpu-movil/core": ["packages/core/src/index.ts"],
       "@mpu-movil/client": ["packages/client/src/index.ts"],
       "@mpu-movil/server": ["packages/server/src/index.ts"],
-      "@mpu-movil/server-ws": ["packages/server-ws/src/index.ts"]
+      "@mpu-movil/server-ws": ["packages/server-ws/src/index.ts"],
+      "@mpu-movil/supabase": ["packages/supabase/src/index.ts"],
+      "@mpu-movil/react": ["packages/react/src/index.ts"]
     }
   },
   "include": ["packages/*/src", "packages/*/test", "examples/*/src", "e2e", "playwright.config.ts"]
