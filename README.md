@@ -1,6 +1,6 @@
 # mpu-movil
 
-A TypeScript library that streams a phone's **rotation** from a mobile browser to a Node server and delivers ready-to-use poses: quaternion, yaw/pitch/roll in degrees, forward/up/right vectors. Consumers do no sensor fusion and no quaternion math.
+A TypeScript library that streams a phone's **rotation** from a mobile browser to a server (WebSocket or Supabase Realtime) and delivers ready-to-use poses: quaternion, yaw/pitch/roll in degrees, forward/up/right vectors. Consumers do no sensor fusion and no quaternion math.
 
 ## Architecture
 
@@ -77,6 +77,28 @@ viewer.on('pose', ({ deviceId, orientation, euler }) => { /* render */ });
 await viewer.start(); // sends a viewer `subscribe`, again after every reconnect
 ```
 
+**3. React demo (PC and mobile)**
+
+```bash
+npm start -w @mpu-movil/example-node-server     # ws backend on :8080
+npm run dev -w @mpu-movil/example-react-demo    # https://localhost:5174 on the PC
+```
+
+Open `https://localhost:5174` on the PC: it is the viewer, with a QR code per LAN address. Scan it with the phone, tap **Start**, and the PC shows one cube and yaw/pitch/roll readout per phone. `?role=phone|viewer`, `?backend=ws|supabase` and `?room=<name>` override the defaults (localhost is the viewer, any other host is the phone). The React package is documented in [`packages/react/README.md`](packages/react/README.md).
+
+**4. Supabase Realtime instead of a WebSocket server**
+
+```bash
+npm run supabase:start                                   # local Supabase in Docker (db, kong, realtime only)
+eval "$(node scripts/supabase-local-env.mjs)"            # SUPABASE_URL + a local anon key
+export SUPABASE_URL SUPABASE_ANON_KEY
+npm start -w @mpu-movil/example-supabase-server          # PoseServer on channel "demo" (ROOM=...)
+npm run dev -w @mpu-movil/example-react-demo             # then open https://localhost:5174/?backend=supabase
+npm run supabase:stop
+```
+
+The demo proxies `/supabase` to the Supabase API, so the phone reaches Realtime over the page's own HTTPS origin. For a hosted project, set `SUPABASE_URL` and `SUPABASE_ANON_KEY` from its API settings instead. See [`packages/supabase/README.md`](packages/supabase/README.md) for the channel protocol.
+
 ## API overview
 
 Client (`@mpu-movil/client`)
@@ -100,6 +122,20 @@ Server (`@mpu-movil/server`, transport-agnostic)
 | `Pose` | Immutable, computed once per frame: `deviceId, seq, t, quaternion, euler (deg), eulerRad, forward, up, right, deltaRotationDeg, angularVelocityDegPerSec, relativeTo(ref)`. |
 | `DeviceSession` | Last pose, `smoothing`, `interpolateAt(t)`, `setReference()` / `clearReference()` (server-side calibration). Frames with `seq <= last` are dropped. |
 | `InMemoryTransportHub` | Linked client and server transports for tests and simulations. |
+
+React (`@mpu-movil/react`, React 19)
+
+| Name | Purpose |
+| --- | --- |
+| `usePoseTracker(options \| factory, { onPose? })` | Phone side: `{ status, pose, error, running, start, stop, calibrate }`. Call `start()` from a tap; it resolves `false` and sets `error` instead of throwing. |
+| `usePoseViewer(options \| factory, { enabled?, onPose? })` | PC side: `{ status, devices, error }`. Reconnects when `url` or the `transport` identity changes, so memoise custom transports. |
+
+Supabase Realtime (`@mpu-movil/supabase`, peer `@supabase/supabase-js`)
+
+| Name | Purpose |
+| --- | --- |
+| `SupabaseClientTransport({ client, channel, clientId? })` | `ClientTransport` over a Realtime broadcast channel; pass it as `transport` to trackers, viewers and hooks. |
+| `SupabaseServerTransport({ client, channel })` | `ServerTransport` for `PoseServer`: one connection per remote client, closed on `bye` or presence leave. Use a separate `createClient()` per transport. |
 
 WebSocket server adapter (`@mpu-movil/server-ws`)
 
@@ -174,7 +210,11 @@ End-to-end (`npm run test:e2e`, builds first) runs the real demo page and Node s
 | `iphone-safari` | Playwright WebKit with an iPhone profile |
 | `android-chrome` | Playwright Chromium with an Android profile |
 | `iphone-simulator` | Real Mobile Safari in the Xcode iOS Simulator via `safaridriver` (macOS; boot an iPhone Simulator first or set `SIM_UDID`; skipped otherwise) |
+| `react-iphone`, `react-android` | React demo: PC viewer in desktop Chromium plus the phone page on an emulated iPhone (WebKit) or Android (Chromium), checked over the `ws` backend, and over Supabase when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set |
+| `iphone-simulator-react` | React demo with the phone page in real Mobile Safari on the iOS Simulator and the PC viewer in desktop Chromium, over both backends (Simulator required, like `iphone-simulator`) |
+
+`npm run test:e2e:supabase` starts local Supabase (needs Docker), mints a local anon key and runs the three React projects over both backends; Playwright then also starts `examples/supabase-server` on channel `e2e`.
 
 Install the browsers once with `npx playwright install webkit chromium`. The page must be opened through a LAN address (localhost is the PC viewer), so the Mac needs a non-loopback IPv4 address. The Simulator has no motion sensors, which is why the events are injected. Other phones streaming to the same server are ignored: each check follows only the device the test started.
 
-Strict TDD, TypeScript strict, ESM. Server runtime deps are limited to `@mpu-movil/core` and `ws`.
+Strict TDD, TypeScript strict, ESM. `@mpu-movil/server` depends only on `@mpu-movil/core`; `ws` lives in `@mpu-movil/server-ws`, React and Supabase are peer dependencies of their own packages.
