@@ -1,0 +1,14 @@
+{
+  "name": "@mpu-movil/example-supabase-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types src/index.ts"
+  },
+  "dependencies": {
+    "@mpu-movil/server": "*",
+    "@mpu-movil/supabase": "*",
+    "@supabase/supabase-js": "^2.119.0"
+  }
+}

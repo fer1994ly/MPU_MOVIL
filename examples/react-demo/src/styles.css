@@ -1,0 +1,23 @@
+body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #10131a; color: #e8ecf4; }
+h1 { font-size: 1.1rem; margin: 0 0 12px; }
+h2 { font-size: 0.9rem; margin: 0; font-family: ui-monospace, monospace; opacity: 0.8; }
+.row { display: flex; gap: 8px; margin-bottom: 12px; }
+button { padding: 12px 18px; border-radius: 6px; border: 0; background: #3b82f6; color: white; font-size: 1rem; }
+button:disabled { background: #3a4256; }
+.status, .hint { font-size: 0.85rem; opacity: 0.8; }
+.qrs { display: flex; flex-wrap: wrap; gap: 12px; }
+.qr { margin: 0; padding: 12px; border: 1px solid #3a4256; border-radius: 8px; text-align: center; font-size: 0.8rem; word-break: break-all; max-width: 224px; }
+.qr img { display: block; margin: 0 auto 8px; border-radius: 4px; }
+.devices { display: flex; flex-wrap: wrap; gap: 16px; }
+.device { padding: 12px; border: 1px solid #3a4256; border-radius: 8px; min-width: 260px; }
+.readout { font-family: ui-monospace, monospace; font-size: 1.05rem; line-height: 1.5; margin: 0; }
+.scene { perspective: 600px; height: 240px; display: flex; align-items: center; justify-content: center; }
+.tilt { transform-style: preserve-3d; transform: rotateX(-20deg); }
+.cube { position: relative; width: 120px; height: 120px; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; border: 2px solid #0b0e14; opacity: 0.92; }
+.screen { background: #2563eb; transform: rotateX(90deg) translateZ(60px); }
+.back   { background: #475569; transform: rotateX(-90deg) translateZ(60px); }
+.top    { background: #16a34a; transform: rotateY(180deg) translateZ(60px); }
+.bottom { background: #b45309; transform: translateZ(60px); }
+.right  { background: #dc2626; transform: rotateY(90deg) translateZ(60px); }
+.left   { background: #7c3aed; transform: rotateY(-90deg) translateZ(60px); }
