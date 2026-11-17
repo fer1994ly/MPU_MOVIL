@@ -63,8 +63,9 @@ export class SupabaseClientTransport implements ClientTransport {
         if (channel === this.channel) this.handleStatus(channel, status);
       });
     } catch {
+      // supabase-js throws when this client already subscribed the same channel (another transport
+      // owns it): leave that channel alone. Use one Supabase client per transport.
       this.channel = undefined;
-      void this.client.removeChannel(channel).catch(() => undefined);
       this.emit('error');
       this.settle();
     }

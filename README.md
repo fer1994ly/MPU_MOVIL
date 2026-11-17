@@ -107,7 +107,7 @@ Client (`@mpu-movil/client`)
 | --- | --- |
 | `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url` or `transport` (any `ClientTransport`, which takes precedence), `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`, `deviceMotionConvention`, `smoothing`. |
 | `createBrowserViewer({ url } \| { transport })` | Builds a `PoseViewer` over a WebSocket or a custom transport. |
-| `PoseViewer` | Display side: `start()` subscribes, `stop()`, `devices()`, `getDevice(id)`, `on('pose' \| 'disconnect' \| 'status' \| 'error')`. Poses carry `deviceId, seq, t, orientation, euler` (degrees). When its transport drops it forgets every device (emitting `disconnect`), then rebuilds the list from fresh poses after reconnecting. |
+| `PoseViewer` | Display side: `start()` subscribes, `stop()`, `devices()`, `getDevice(id)`, `on('pose' \| 'disconnect' \| 'status' \| 'error')`. Poses carry `deviceId, seq, t, orientation, euler` (degrees). When its transport drops, and on `stop()`, it forgets every device (emitting `disconnect`), then rebuilds the list from fresh poses after reconnecting. |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
 | `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. `DeviceMotionProvider({ convention })` normalises iOS WebKit's axis order and sign (`'auto'` default, `'ios'`, `'w3c'`). |

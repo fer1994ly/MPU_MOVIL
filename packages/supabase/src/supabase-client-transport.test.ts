@@ -192,4 +192,17 @@ describe('SupabaseClientTransport', () => {
     expect(statuses).toEqual([]);
     expect(received).toEqual([]);
   });
+
+  it('does not remove a channel shared with another transport on the same client when its subscribe throws', async () => {
+    const { supabase, transport, received, peer } = setup('phone-a');
+    cleanup = () => transport.close();
+    await transport.connect();
+    const second = new SupabaseClientTransport({ client: supabase, channel: ROOM, clientId: 'phone-b' });
+    const statuses: TransportStatus[] = [];
+    second.onStatus((s) => statuses.push(s));
+    await second.connect(); // supabase-js hands back the live channel, whose subscribe() throws
+    expect(statuses).toEqual(['connecting', 'error']);
+    peer.send({ type: 'broadcast', event: 's2c', payload: { from: 'server', to: 'phone-a', text: 'still here' } });
+    expect(received).toEqual(['still here']);
+  });
 });

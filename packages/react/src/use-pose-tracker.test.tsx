@@ -233,4 +233,37 @@ describe('usePoseTracker', () => {
     unmount();
     expect(transport.closeCalls).toBe(1);
   });
+
+  it('reports closed, not the old status, when a restart fails', async () => {
+    const { provider, options } = setup();
+    const { result } = renderHook(() => usePoseTracker(options));
+    await act(async () => {
+      await result.current.start();
+    });
+    expect(result.current.status).toBe('open');
+    provider.permission = false;
+    await act(async () => {
+      await result.current.start();
+    });
+    expect(result.current.running).toBe(false);
+    expect(result.current.status).toBe('closed');
+    expect(result.current.error).toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it('surfaces a rejected tracker stop() as error instead of an unhandled rejection', async () => {
+    const failing = new Error('close failed');
+    const tracker = { on: () => () => {}, start: async () => {}, stop: async () => Promise.reject(failing), calibrate: () => false };
+    const { result } = renderHook(() => usePoseTracker(() => tracker as unknown as PoseTracker));
+    await act(async () => {
+      await result.current.start();
+    });
+    await act(async () => {
+      await result.current.start(); // restart tears the first tracker down
+    });
+    expect(result.current.error).toBe(failing);
+    await act(async () => {
+      await result.current.stop();
+    });
+    expect(result.current.error).toBe(failing);
+  });
 });

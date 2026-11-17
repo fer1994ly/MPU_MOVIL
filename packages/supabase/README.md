@@ -64,7 +64,8 @@ One channel per room, joined with `{ broadcast: { self: false }, presence: { key
 | Client | `connect()` never rejects; it resolves once the first join settles. |
 | Client | Statuses `connecting`, `open`, `error`, `closed`, emitted on change. supabase-js rejoins after `error`, so `open` can follow. |
 | Client | `send()` drops data while not `open`. `connect()` works again after `close()`. |
-| Server | `listen()` rejects with the failing status (`CHANNEL_ERROR`, `TIMED_OUT`, `CLOSED`) and can be retried. |
+| Server | `listen()` rejects with the failing status (`CHANNEL_ERROR`, `TIMED_OUT`, `CLOSED`) and can be retried. `close()` while `listen()` is pending rejects it. |
+| Server | If Realtime closes the channel after it subscribed, every connection closes and the transport stops listening, with no other signal: call `listen()` (or `PoseServer.start()`) again to resume. |
 | Server | `close()` closes every connection; `send()` on a closed connection is a no-op. |
 
 ## Limits
@@ -73,7 +74,9 @@ One channel per room, joined with `{ broadcast: { self: false }, presence: { key
 - **Rate limits**: Realtime limits messages per second per project and per client. Lower `sendRateHz` on the tracker if messages are dropped.
 - **Everyone on the channel receives every broadcast**: clients filter `s2c` by `to`, but the bytes still reach them. Use one channel per room.
 - **Viewer authorisation**: any client on the channel can send a viewer `subscribe`. Restrict it with `PoseServer`'s `viewers` option (a predicate over the connection), and use private channels with RLS to restrict who can join.
-- **One Supabase client per side**: supabase-js reuses a channel by name, so a server and a client transport on the same channel need separate `createClient()` instances.
+- **One Supabase client per transport**: supabase-js reuses a channel by name, so two transports on the same channel need separate `createClient()` instances. A second transport on a shared client reports `error` and leaves the first one's channel alone.
+- **Sender ids are not authenticated**: `from` and `to` are fields the sender writes. On a public channel any member can impersonate a client (inject frames or a `bye` for its id) or the server (forge `s2c` frames to a viewer). For anything beyond a trusted room, use private channels with Realtime Authorization (RLS) so only authorised users join, plus the `viewers` predicate.
+- **Missed presence leaves**: disconnects are detected by `bye` and presence `leave`. A client that drops while the server's own channel is erroring, or whose presence `track()` failed, can leave a stale connection on the server until the server restarts.
 
 ## Testing
 

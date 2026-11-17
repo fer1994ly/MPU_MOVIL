@@ -60,6 +60,7 @@ export function usePoseTracker(
   const sourceRef = useLatest(source);
   const onPoseRef = useLatest(options.onPose);
   const activeRef = useRef<Active | undefined>(undefined);
+  const mountedRef = useRef(true);
   const generationRef = useRef(0);
 
   /** Synchronous so that a restart keeps `requestPermission()` inside the user gesture. */
@@ -68,20 +69,28 @@ export function usePoseTracker(
     activeRef.current = undefined;
     if (!active) return undefined;
     active.detach();
-    return active.tracker.stop();
+    // A failing stop (e.g. a transport whose close rejects) surfaces as `error`, never unhandled.
+    return active.tracker.stop().catch((e: unknown) => {
+      if (mountedRef.current) setError(e);
+    });
   }, []);
 
   const start = useCallback(async (): Promise<boolean> => {
     const generation = ++generationRef.current;
-    void teardown();
+    const replaced = teardown();
+    // If this start fails, the torn-down tracker's status no longer describes anything.
+    const failed = (e: unknown): false => {
+      if (replaced) setStatus('closed');
+      setError(e);
+      setRunning(false);
+      return false;
+    };
     let tracker: PoseTracker;
     try {
       const current = sourceRef.current;
       tracker = typeof current === 'function' ? current() : createBrowserTracker(current);
     } catch (e) {
-      setError(e);
-      setRunning(false);
-      return false;
+      return failed(e);
     }
     const isCurrent = () => generationRef.current === generation;
     const batcher = createFrameBatcher<PoseUpdate>((update) => {
@@ -110,8 +119,7 @@ export function usePoseTracker(
     } catch (e) {
       if (isCurrent()) {
         void teardown();
-        setError(e);
-        setRunning(false);
+        return failed(e);
       }
       return false;
     }
@@ -132,13 +140,14 @@ export function usePoseTracker(
 
   const calibrate = useCallback(() => activeRef.current?.tracker.calibrate() ?? false, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       generationRef.current++;
       void teardown();
-    },
-    [teardown],
-  );
+    };
+  }, [teardown]);
 
   return { status, pose, error, running, start, stop, calibrate };
 }

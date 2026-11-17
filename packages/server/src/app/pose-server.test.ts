@@ -297,12 +297,47 @@ describe('PoseServer', () => {
       const hub = new InMemoryTransportHub();
       const server = new PoseServer({ transport: hub.server, codec: 'auto', viewers: false });
       const errors: unknown[] = [];
+      const subs: string[] = [];
+      server.on('error', (e) => errors.push(e));
+      server.on('subscribe', (id) => subs.push(id));
+      await server.start();
+      const viewer = hub.createClientTransport();
+      const got: WireData[] = [];
+      viewer.onMessage((d) => got.push(d));
+      await viewer.connect();
+      viewer.send(subscribe);
+      const device = hub.createClientTransport();
+      await device.connect();
+      device.send(json.encode(frame('d1', 0, 0)));
+      expect(errors).toHaveLength(1);
+      expect(subs).toEqual([]);
+      expect(got).toEqual([]);
+    });
+
+    it('fails closed when the viewers predicate throws', async () => {
+      const hub = new InMemoryTransportHub();
+      const boom = new Error('policy broke');
+      const server = new PoseServer({
+        transport: hub.server,
+        codec: 'auto',
+        viewers: () => {
+          throw boom;
+        },
+      });
+      const errors: unknown[] = [];
       server.on('error', (e) => errors.push(e));
       await server.start();
       const viewer = hub.createClientTransport();
+      const got: WireData[] = [];
+      viewer.onMessage((d) => got.push(d));
       await viewer.connect();
       viewer.send(subscribe);
-      expect(errors).toHaveLength(1);
+      const device = hub.createClientTransport();
+      await device.connect();
+      device.send(json.encode(frame('d1', 0, 0)));
+      expect(errors[0]).toBe(boom); // the predicate's own error, then the refusal
+      expect(String(errors[1])).toMatch(/refused/);
+      expect(got).toEqual([]);
     });
   });
 });

@@ -61,6 +61,8 @@ class SupabaseConnection implements ServerConnection {
  * A later message from the same peer starts a new connection.
  */
 export class SupabaseServerTransport implements ServerTransport {
+  /** Rejects the `listen()` still waiting for SUBSCRIBED, so `close()` never leaves it hanging. */
+  private rejectPending: ((error: Error) => void) | undefined;
   private readonly client: RealtimeClientLike;
   private readonly channelName: string;
   private readonly serverId = `server-${randomId()}`;
@@ -80,6 +82,9 @@ export class SupabaseServerTransport implements ServerTransport {
   }
 
   async close(): Promise<void> {
+    const pending = this.rejectPending;
+    this.rejectPending = undefined;
+    pending?.(new Error(`Supabase channel "${this.channelName}" was closed before it subscribed`));
     const channel = this.channel;
     this.channel = undefined;
     this.listening = undefined;
@@ -112,6 +117,7 @@ export class SupabaseServerTransport implements ServerTransport {
     });
     return new Promise<void>((resolve, reject) => {
       let subscribed = false;
+      this.rejectPending = reject;
       const fail = (error: Error) => {
         if (!live()) return;
         this.channel = undefined;
@@ -124,6 +130,7 @@ export class SupabaseServerTransport implements ServerTransport {
           if (!live()) return;
           if (status === 'SUBSCRIBED') {
             subscribed = true;
+            this.rejectPending = undefined;
             resolve();
           } else if (!subscribed) {
             fail(new Error(`Supabase channel "${this.channelName}" failed to subscribe: ${status}`));

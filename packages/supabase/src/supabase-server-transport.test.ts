@@ -226,4 +226,12 @@ describe('SupabaseServerTransport', () => {
     a.say({ from: 'a', text: 'x' });
     expect(seen).toEqual([]);
   });
+
+  it('rejects a pending listen() when close() runs before the channel subscribes', async () => {
+    const broker = new FakeRealtime();
+    const server = new SupabaseServerTransport({ client: broker.createClient(), channel: ROOM });
+    const listening = server.listen();
+    await server.close();
+    await expect(listening).rejects.toThrow(/closed before/);
+  });
 });
