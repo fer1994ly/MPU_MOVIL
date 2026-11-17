@@ -37,11 +37,15 @@ export interface ClientTransport {
   close(): void;
   /** Subscribes to status changes. Returns an unsubscribe function. */
   onStatus(callback: (status: TransportStatus) => void): () => void;
+  /** Subscribes to data sent by the server (e.g. viewer messages). Returns an unsubscribe function. */
+  onMessage(callback: (data: WireData) => void): () => void;
 }
 
 /** One connected remote peer, as seen by the server. */
 export interface ServerConnection {
   readonly id: string;
+  /** Sends data to this peer. Silently dropped once the connection is closed. */
+  send(data: WireData): void;
   onMessage(callback: (data: WireData) => void): () => void;
   onClose(callback: () => void): () => void;
 }

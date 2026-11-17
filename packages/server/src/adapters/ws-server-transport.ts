@@ -22,7 +22,7 @@ class WsConnection implements ServerConnection {
 
   constructor(
     readonly id: string,
-    socket: WebSocket,
+    private readonly socket: WebSocket,
   ) {
     socket.on('message', (raw, isBinary) => {
       const data: WireData = isBinary ? toBytes(raw) : Buffer.isBuffer(raw) ? raw.toString('utf8') : new TextDecoder().decode(toBytes(raw));
@@ -33,6 +33,11 @@ class WsConnection implements ServerConnection {
     socket.on('close', () => {
       for (const cb of [...this.closeCbs]) cb();
     });
+  }
+
+  send(data: WireData): void {
+    if (this.socket.readyState !== this.socket.OPEN) return;
+    this.socket.send(data, { binary: typeof data !== 'string' });
   }
 
   onMessage(callback: (data: WireData) => void): () => void {

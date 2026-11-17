@@ -39,6 +39,7 @@ export class FakeClientTransport implements ClientTransport {
   connectCalls = 0;
   closeCalls = 0;
   private readonly callbacks = new Set<(status: TransportStatus) => void>();
+  private readonly messageCbs = new Set<(data: WireData) => void>();
 
   async connect(): Promise<void> {
     this.connectCalls++;
@@ -56,6 +57,16 @@ export class FakeClientTransport implements ClientTransport {
     return () => {
       this.callbacks.delete(callback);
     };
+  }
+  onMessage(callback: (data: WireData) => void): () => void {
+    this.messageCbs.add(callback);
+    return () => {
+      this.messageCbs.delete(callback);
+    };
+  }
+  /** Test helper: simulates data arriving from the server. */
+  receive(data: WireData): void {
+    for (const cb of [...this.messageCbs]) cb(data);
   }
   setStatus(status: TransportStatus): void {
     this.status = status;

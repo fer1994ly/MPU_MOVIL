@@ -62,6 +62,30 @@ describe('WsServerTransport', () => {
     expect(conns).toHaveLength(1);
   });
 
+  it('sends text as text frames and bytes as binary frames, and ignores sends after close', async () => {
+    const t = new WsServerTransport({ port: 0 });
+    open.push(() => t.close());
+    const conns: ServerConnection[] = [];
+    t.onConnection((c) => conns.push(c));
+    await t.listen();
+    const ws = await connect(`ws://127.0.0.1:${t.port}`);
+    const got: Array<{ data: unknown; isBinary: boolean }> = [];
+    ws.on('message', (data, isBinary) => got.push({ data, isBinary }));
+    await until(() => conns.length === 1);
+    conns[0]!.send('hello');
+    conns[0]!.send(new Uint8Array([4, 5]));
+    await until(() => got.length === 2);
+    expect(got[0]!.isBinary).toBe(false);
+    expect(String(got[0]!.data)).toBe('hello');
+    expect(got[1]!.isBinary).toBe(true);
+    expect(Array.from(got[1]!.data as Buffer)).toEqual([4, 5]);
+    let closed = false;
+    conns[0]!.onClose(() => (closed = true));
+    ws.close();
+    await until(() => closed);
+    expect(() => conns[0]!.send('late')).not.toThrow();
+  });
+
   it('restricts connections to the configured path', async () => {
     const t = new WsServerTransport({ port: 0, path: '/pose' });
     open.push(() => t.close());

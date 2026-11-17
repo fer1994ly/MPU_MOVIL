@@ -11,7 +11,14 @@ class MemoryConnection implements ServerConnection {
   private readonly closeCbs = new Set<() => void>();
   private closed = false;
 
-  constructor(readonly id: string) {}
+  constructor(
+    readonly id: string,
+    private readonly toClient: (data: WireData) => void,
+  ) {}
+
+  send(data: WireData): void {
+    if (!this.closed) this.toClient(data);
+  }
 
   onMessage(callback: (data: WireData) => void): () => void {
     this.messageCbs.add(callback);
@@ -73,6 +80,7 @@ class MemoryServerTransport implements ServerTransport {
 
 class MemoryClientTransport implements ClientTransport {
   private readonly callbacks = new Set<(status: TransportStatus) => void>();
+  private readonly messageCbs = new Set<(data: WireData) => void>();
   private connection: MemoryConnection | undefined;
 
   constructor(
@@ -87,7 +95,9 @@ class MemoryClientTransport implements ClientTransport {
       this.emit('error');
       throw new Error('In-memory server is not listening');
     }
-    const connection = new MemoryConnection(this.nextId());
+    const connection = new MemoryConnection(this.nextId(), (data) => {
+      for (const cb of [...this.messageCbs]) cb(data);
+    });
     this.connection = connection;
     this.emit('open');
     this.server.accept(this, connection);
@@ -110,6 +120,13 @@ class MemoryClientTransport implements ClientTransport {
     this.callbacks.add(callback);
     return () => {
       this.callbacks.delete(callback);
+    };
+  }
+
+  onMessage(callback: (data: WireData) => void): () => void {
+    this.messageCbs.add(callback);
+    return () => {
+      this.messageCbs.delete(callback);
     };
   }
 

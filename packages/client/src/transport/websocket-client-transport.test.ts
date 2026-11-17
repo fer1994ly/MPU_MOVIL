@@ -190,4 +190,17 @@ describe('WebSocketClientTransport', () => {
     vi.advanceTimersByTime(100);
     expect(calls).toBe(2);
   });
+
+  it('delivers incoming text as string and binary as Uint8Array, and stops after unsubscribe', async () => {
+    const { t } = make();
+    void t.connect();
+    last().open();
+    const got: unknown[] = [];
+    const off = t.onMessage((d) => got.push(d));
+    last().onmessage?.({ data: 'hello' });
+    last().onmessage?.({ data: new Uint8Array([1, 2]).buffer });
+    off();
+    last().onmessage?.({ data: 'late' });
+    expect(got).toEqual(['hello', new Uint8Array([1, 2])]);
+  });
 });

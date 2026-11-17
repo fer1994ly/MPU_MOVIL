@@ -45,6 +45,7 @@ export class WebSocketClientTransport implements ClientTransport {
   private readonly maxDelayMs: number;
   private readonly backoffFactor: number;
   private readonly callbacks = new Set<(status: TransportStatus) => void>();
+  private readonly messageCbs = new Set<(data: WireData) => void>();
 
   private socket: WebSocketLike | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +105,13 @@ export class WebSocketClientTransport implements ClientTransport {
     };
   }
 
+  onMessage(callback: (data: WireData) => void): () => void {
+    this.messageCbs.add(callback);
+    return () => {
+      this.messageCbs.delete(callback);
+    };
+  }
+
   private open(): void {
     this.timer = undefined;
     this.emit('connecting');
@@ -124,6 +132,20 @@ export class WebSocketClientTransport implements ClientTransport {
       this.attempt = 0;
       this.emit('open');
       this.settle();
+    };
+    socket.onmessage = (event?: { data?: unknown }) => {
+      if (socket !== this.socket) return;
+      const raw = event?.data;
+      const data: WireData | undefined =
+        typeof raw === 'string'
+          ? raw
+          : raw instanceof ArrayBuffer
+            ? new Uint8Array(raw)
+            : ArrayBuffer.isView(raw)
+              ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+              : undefined;
+      if (data === undefined) return;
+      for (const cb of [...this.messageCbs]) cb(data);
     };
     socket.onerror = () => {
       if (socket !== this.socket) return;
