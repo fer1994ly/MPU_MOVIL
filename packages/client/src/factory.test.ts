@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BinaryCodec, JsonCodec } from '@mpu-movil/core';
-import { createBrowserTracker, resolveProvider } from './factory';
+import { BinaryCodec, JsonCodec, VIEWER_PROTOCOL_VERSION, decodeViewerMessage, encodeViewerMessage } from '@mpu-movil/core';
+import { createBrowserTracker, createBrowserViewer, resolveProvider } from './factory';
 import { DeviceMotionProvider, GenericSensorProvider } from './providers';
-import { FakeSensorProvider } from './testing/fakes';
+import { FakeClientTransport, FakeSensorProvider } from './testing/fakes';
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
@@ -12,7 +12,7 @@ class FakeWebSocket {
   onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  onmessage: (() => void) | null = null;
+  onmessage: ((e: { data: unknown }) => void) | null = null;
   constructor(public readonly url: string) {
     FakeWebSocket.instances.push(this);
   }
@@ -95,5 +95,59 @@ describe('resolveProvider', () => {
   it('honours explicit choices and forwards the frequency', () => {
     expect(resolveProvider('devicemotion', undefined, {})).toBeInstanceOf(DeviceMotionProvider);
     expect(resolveProvider('generic', 30, {})).toBeInstanceOf(GenericSensorProvider);
+  });
+});
+
+describe('createBrowserTracker with a custom transport', () => {
+  it('sends frames over the given transport instead of a WebSocket', async () => {
+    FakeWebSocket.instances = [];
+    const transport = new FakeClientTransport();
+    const provider = new FakeSensorProvider();
+    const tracker = createBrowserTracker({ transport, deviceId: 'p', provider, sendRateHz: 1000 });
+    await tracker.start();
+    provider.push({ t: 0, gyro: { x: 0, y: 0, z: 0 }, accel: { x: 0, y: 0, z: 9.80665 } });
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(new JsonCodec().decode(transport.sent[0] as string).deviceId).toBe('p');
+  });
+
+  it('throws when neither url nor transport is given', () => {
+    expect(() => createBrowserTracker({ provider: new FakeSensorProvider() })).toThrow(/url or transport/);
+  });
+});
+
+describe('createBrowserViewer', () => {
+  it('subscribes over a WebSocket and emits relayed poses', async () => {
+    FakeWebSocket.instances = [];
+    const viewer = createBrowserViewer({ url: 'ws://localhost:8080/pose', webSocket: FakeWebSocket as never });
+    const started = viewer.start();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.readyState = 1;
+    ws.onopen?.();
+    await started;
+    expect(ws.url).toBe('ws://localhost:8080/pose');
+    expect(decodeViewerMessage(ws.sent[0] as string)).toEqual({ v: VIEWER_PROTOCOL_VERSION, type: 'subscribe' });
+    const yaws: number[] = [];
+    viewer.on('pose', (p) => yaws.push(p.euler.yaw));
+    ws.onmessage?.({
+      data: encodeViewerMessage({
+        v: VIEWER_PROTOCOL_VERSION,
+        type: 'pose',
+        deviceId: 'p',
+        seq: 0,
+        t: 0,
+        q: [0, 0, 0, 1],
+        euler: { yaw: 12, pitch: 0, roll: 0 },
+      }),
+    });
+    expect(yaws).toEqual([12]);
+    viewer.stop();
+  });
+
+  it('accepts a custom transport and throws without url or transport', async () => {
+    const transport = new FakeClientTransport();
+    const viewer = createBrowserViewer({ transport });
+    await viewer.start();
+    expect(transport.sent).toHaveLength(1);
+    expect(() => createBrowserViewer({})).toThrow(/url or transport/);
   });
 });

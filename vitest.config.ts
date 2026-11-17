@@ -8,6 +8,7 @@ export default defineConfig({
     alias: {
       '@mpu-movil/core': src('core'),
       '@mpu-movil/client': src('client'),
+      '@mpu-movil/server-ws': src('server-ws'),
       '@mpu-movil/server': src('server'),
     },
   },

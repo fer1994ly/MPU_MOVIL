@@ -6,6 +6,7 @@ export {
   type PoseTrackerDeps,
   type PoseUpdate,
 } from './app/pose-tracker';
+export { PoseViewer, type PoseViewerDeps, type ViewerPose } from './app/pose-viewer';
 export {
   WebSocketClientTransport,
   type WebSocketClientTransportOptions,
@@ -14,7 +15,9 @@ export {
 } from './transport/websocket-client-transport';
 export {
   createBrowserTracker,
+  createBrowserViewer,
   resolveProvider,
   type BrowserTrackerOptions,
+  type ConnectionOptions,
   type ProviderChoice,
 } from './factory';

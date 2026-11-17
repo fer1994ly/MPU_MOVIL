@@ -29,7 +29,6 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/pose': { target: 'ws://localhost:8080', ws: true, changeOrigin: true },
-      '/viewer': { target: 'ws://localhost:8081', ws: true, changeOrigin: true },
     },
   },
 });

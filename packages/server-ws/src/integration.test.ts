@@ -4,14 +4,14 @@ import { BinaryCodec, JsonCodec, type FrameCodec, type ClientTransport } from '@
 import {
   MadgwickFilter,
   PoseTracker,
+  PoseViewer,
+  type ViewerPose,
   WebSocketClientTransport,
   type WebSocketConstructor,
-} from '../../client/src';
+} from '@mpu-movil/client';
 import { FakeSensorProvider } from '../../client/src/testing/fakes';
-import { InMemoryTransportHub } from './adapters/in-memory';
-import { WsServerTransport } from './adapters/ws-server-transport';
-import { PoseServer } from './app/pose-server';
-import type { Pose } from './domain/pose';
+import { InMemoryTransportHub, PoseServer, type Pose } from '@mpu-movil/server';
+import { WsServerTransport } from './ws-server-transport';
 
 const G = 9.81;
 const DT_MS = 10;
@@ -144,5 +144,66 @@ describe('client -> server integration (real WebSocket, binary codec)', () => {
     await until(() => poses.length === 101);
     expect(errors).toEqual([]);
     expectYawRotation(poses);
+  });
+});
+
+describe('tracker -> server -> viewer integration', () => {
+  it('mirrors the phone pose on a viewer in memory', async () => {
+    const hub = new InMemoryTransportHub();
+    const server = new PoseServer({ transport: hub.server, codec: 'auto' });
+    const poses: Pose[] = [];
+    server.on('pose', (p) => poses.push(p));
+    await server.start();
+    const viewer = new PoseViewer({ transport: hub.createClientTransport() });
+    const seen: ViewerPose[] = [];
+    const gone: string[] = [];
+    viewer.on('pose', (p) => seen.push(p));
+    viewer.on('disconnect', (id) => gone.push(id));
+    await viewer.start();
+    const provider = new FakeSensorProvider();
+    const tracker = makeTracker(hub.createClientTransport(), new JsonCodec(), provider);
+    await tracker.start();
+
+    feed(provider, 101, true);
+    expect(seen).toHaveLength(101);
+    expect(seen.at(-1)!.euler.yaw).toBeCloseTo(poses.at(-1)!.euler.yaw, 9);
+    expect(viewer.getDevice('phone-1')?.seq).toBe(poses.at(-1)!.seq);
+    tracker.stop();
+    expect(gone).toEqual(['phone-1']);
+    viewer.stop();
+  });
+
+  it('mirrors the phone pose on a viewer over real WebSockets (binary phone, JSON viewer)', async () => {
+    const transport = new WsServerTransport({ port: 0, path: '/pose' });
+    const server = new PoseServer({ transport, codec: 'auto' });
+    const poses: Pose[] = [];
+    server.on('pose', (p) => poses.push(p));
+    await server.start();
+    cleanups.push(() => server.stop());
+    const url = `ws://127.0.0.1:${transport.port}/pose`;
+    const ws = WebSocket as unknown as WebSocketConstructor;
+
+    const viewer = new PoseViewer({ transport: new WebSocketClientTransport({ url, webSocket: ws, reconnect: false }) });
+    const seen: ViewerPose[] = [];
+    viewer.on('pose', (p) => seen.push(p));
+    let viewerOpen = false;
+    viewer.on('status', (s) => (viewerOpen = s === 'open'));
+    await viewer.start();
+    cleanups.push(() => viewer.stop());
+    await until(() => viewerOpen);
+
+    const client = new WebSocketClientTransport({ url, webSocket: ws, reconnect: false });
+    let open = false;
+    client.onStatus((status) => (open = status === 'open'));
+    const provider = new FakeSensorProvider();
+    const tracker = makeTracker(client, new BinaryCodec(), provider);
+    await tracker.start();
+    cleanups.push(() => tracker.stop());
+    await until(() => open);
+    await new Promise((r) => setTimeout(r, 20)); // let the server register the viewer's subscribe
+
+    feed(provider, 101, true);
+    await until(() => seen.length === 101);
+    expect(seen.at(-1)!.euler.yaw).toBeCloseTo(poses.at(-1)!.euler.yaw, 9);
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { BinaryCodec, JsonCodec, type PoseFrame } from '@mpu-movil/core';
 import { createPoseServer } from './factory';
-import type { Pose } from './domain/pose';
+import type { Pose } from '@mpu-movil/server';
 
 const frame: PoseFrame = {
   v: 2,

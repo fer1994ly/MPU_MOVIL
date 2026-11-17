@@ -5,11 +5,20 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
-  "files": ["dist"],
-  "scripts": { "build": "tsup" },
-  "dependencies": { "@mpu-movil/core": "*", "ws": "^8.18.0" },
-  "devDependencies": { "@types/ws": "^8.5.12" },
-  "sideEffects": false
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@mpu-movil/core": "*"
+  },
+  "sideEffects": false,
+  "description": "Transport-agnostic pose server: device sessions, smoothing, calibration and viewer relay."
 }

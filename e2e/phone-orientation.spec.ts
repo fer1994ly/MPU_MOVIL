@@ -5,7 +5,7 @@ import { TOLERANCE_DEG, buildScenario, connectViewer, lanIp, playInPage } from '
 /**
  * Simulated phone, real everything else: the demo page runs in an emulated iPhone (WebKit) or
  * Android (Chromium) browser and receives synthetic `devicemotion` events laid out exactly like
- * that platform reports them. Poses travel phone -> WSS -> Node server -> viewer relay, where this
+ * that platform reports them. Poses travel phone -> WSS -> Node server -> subscribed viewer, where this
  * test compares them with the ground-truth orientation after each movement.
  */
 

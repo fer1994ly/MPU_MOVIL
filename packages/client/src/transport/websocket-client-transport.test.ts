@@ -203,4 +203,21 @@ describe('WebSocketClientTransport', () => {
     last().onmessage?.({ data: 'late' });
     expect(got).toEqual(['hello', new Uint8Array([1, 2])]);
   });
+
+  it('copies typed-array views by offset, and ignores unsupported payloads and stale sockets', async () => {
+    const { t } = make();
+    void t.connect();
+    const stale = last();
+    stale.open();
+    const got: unknown[] = [];
+    t.onMessage((d) => got.push(d));
+    const backing = new Uint8Array([0, 7, 8, 0]);
+    stale.onmessage?.({ data: new Uint8Array(backing.buffer, 1, 2) });
+    stale.onmessage?.({ data: { not: 'binary' } });
+    stale.drop();
+    vi.advanceTimersByTime(100);
+    last().open();
+    stale.onmessage?.({ data: 'stale' });
+    expect(got).toEqual([new Uint8Array([7, 8])]);
+  });
 });

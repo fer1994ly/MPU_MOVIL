@@ -1,5 +1,6 @@
-import { BinaryCodec, JsonCodec, type SensorProvider } from '@mpu-movil/core';
+import { BinaryCodec, JsonCodec, type ClientTransport, type SensorProvider } from '@mpu-movil/core';
 import { PoseTracker } from './app/pose-tracker';
+import { PoseViewer } from './app/pose-viewer';
 import { ComplementaryFilter, MadgwickFilter } from './fusion';
 import {
   DeviceMotionProvider,
@@ -14,9 +15,17 @@ import { WebSocketClientTransport, type WebSocketConstructor } from './transport
 
 export type ProviderChoice = 'auto' | 'devicemotion' | 'generic';
 
-export interface BrowserTrackerOptions {
-  /** WebSocket server URL, e.g. `wss://host:8080`. */
-  url: string;
+/** Where to send or receive data: a WebSocket URL, or any ready-made `ClientTransport`. */
+export interface ConnectionOptions {
+  /** WebSocket server URL, e.g. `wss://host:8080`. Ignored when `transport` is given. */
+  url?: string;
+  /** Custom transport (e.g. Supabase Realtime). Takes precedence over `url`. */
+  transport?: ClientTransport;
+  /** WebSocket constructor override (tests, non-browser runtimes). Default `globalThis.WebSocket`. */
+  webSocket?: WebSocketConstructor;
+}
+
+export interface BrowserTrackerOptions extends ConnectionOptions {
   /** Stable identifier for this phone. Default: a random UUID. */
   deviceId?: string;
   /**
@@ -43,8 +52,15 @@ export interface BrowserTrackerOptions {
   smoothing?: SensorSmoothingOptions | false;
   /** Sensor sampling frequency in Hz for the Generic Sensor API. Default 60. */
   sensorFrequencyHz?: number;
-  /** WebSocket constructor override (tests, non-browser runtimes). Default `globalThis.WebSocket`. */
-  webSocket?: WebSocketConstructor;
+}
+
+function resolveTransport(options: ConnectionOptions): ClientTransport {
+  if (options.transport) return options.transport;
+  if (options.url === undefined) throw new Error('Pass either a url or transport');
+  return new WebSocketClientTransport({
+    url: options.url,
+    ...(options.webSocket ? { webSocket: options.webSocket } : {}),
+  });
 }
 
 /** Picks a browser sensor provider; `scope` is the object probed for APIs (default `globalThis`). */
@@ -81,11 +97,13 @@ export function createBrowserTracker(options: BrowserTrackerOptions): PoseTracke
     provider,
     filter: options.filter === 'complementary' ? new ComplementaryFilter() : new MadgwickFilter(),
     codec: options.codec === 'binary' ? new BinaryCodec() : new JsonCodec(),
-    transport: new WebSocketClientTransport({
-      url: options.url,
-      ...(options.webSocket ? { webSocket: options.webSocket } : {}),
-    }),
+    transport: resolveTransport(options),
     deviceId: options.deviceId ?? randomId(),
     ...(options.sendRateHz !== undefined ? { sendRateHz: options.sendRateHz } : {}),
   });
+}
+
+/** Builds a `PoseViewer` (display side, e.g. a PC) over a WebSocket or a custom transport. */
+export function createBrowserViewer(options: ConnectionOptions): PoseViewer {
+  return new PoseViewer({ transport: resolveTransport(options) });
 }

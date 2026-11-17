@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BinaryCodec, JsonCodec, fromAxisAngle, type PoseFrame } from '@mpu-movil/core';
+import {
+  BinaryCodec,
+  JsonCodec,
+  VIEWER_PROTOCOL_VERSION,
+  decodeViewerMessage,
+  encodeViewerMessage,
+  fromAxisAngle,
+  type PoseFrame,
+  type ViewerMessage,
+  type WireData,
+} from '@mpu-movil/core';
 import { InMemoryTransportHub } from '../adapters/in-memory';
 import type { Pose } from '../domain/pose';
 import { PoseServer } from './pose-server';
@@ -165,5 +175,85 @@ describe('PoseServer', () => {
     client.send(json.encode(frame('d1', 0, 10)));
     await server.stop();
     expect(out).toEqual(['d1']);
+  });
+
+  describe('viewer relay', () => {
+    const subscribe = encodeViewerMessage({ v: VIEWER_PROTOCOL_VERSION, type: 'subscribe' });
+
+    async function withViewer() {
+      const ctx = await setup();
+      const viewer = ctx.hub.createClientTransport();
+      const received: ViewerMessage[] = [];
+      viewer.onMessage((d: WireData) => received.push(decodeViewerMessage(d)));
+      await viewer.connect();
+      viewer.send(subscribe);
+      return { ...ctx, viewer, received };
+    }
+
+    it('relays every processed pose to subscribed viewers', async () => {
+      const { server, client, received } = await withViewer();
+      const poses: Pose[] = [];
+      server.on('pose', (p) => poses.push(p));
+      client.send(json.encode(frame('d1', 0, 0)));
+      client.send(bin.encode(frame('d1', 1, 30)));
+      expect(received).toHaveLength(2);
+      const last = received[1]!;
+      expect(last).toMatchObject({ v: VIEWER_PROTOCOL_VERSION, type: 'pose', deviceId: 'd1', seq: 1, t: 10 });
+      if (last.type !== 'pose') throw new Error('expected pose');
+      const { x, y, z, w } = poses[1]!.quaternion;
+      expect(last.q).toEqual([x, y, z, w]);
+      expect(last.euler.yaw).toBeCloseTo(poses[1]!.euler.yaw, 9);
+    });
+
+    it('tells viewers when a device disconnects', async () => {
+      const { client, received } = await withViewer();
+      client.send(json.encode(frame('d1', 0, 0)));
+      client.close();
+      expect(received.at(-1)).toEqual({ v: VIEWER_PROTOCOL_VERSION, type: 'disconnect', deviceId: 'd1' });
+    });
+
+    it('stops relaying to a viewer whose connection closed, and never treats it as a device', async () => {
+      const { server, client, viewer, received } = await withViewer();
+      const connects: string[] = [];
+      server.on('connect', (id) => connects.push(id));
+      viewer.close();
+      client.send(json.encode(frame('d1', 0, 0)));
+      expect(received).toHaveLength(0);
+      expect(connects).toEqual(['d1']);
+    });
+
+    it('does not relay to connections that never subscribed', async () => {
+      const { hub, client } = await setup();
+      const other = hub.createClientTransport();
+      const got: WireData[] = [];
+      other.onMessage((d) => got.push(d));
+      await other.connect();
+      client.send(json.encode(frame('d1', 0, 0)));
+      expect(got).toEqual([]);
+    });
+
+    it('reports a pose frame sent by a viewer and a subscribe sent by a device as errors', async () => {
+      const { server, client, viewer } = await withViewer();
+      const errors: Array<[unknown, string]> = [];
+      const poses: Pose[] = [];
+      server.on('error', (e, id) => errors.push([e, id]));
+      server.on('pose', (p) => poses.push(p));
+      viewer.send(json.encode(frame('v1', 0, 0)));
+      client.send(json.encode(frame('d1', 0, 0)));
+      client.send(subscribe);
+      expect(poses.map((p) => p.deviceId)).toEqual(['d1']);
+      expect(errors).toHaveLength(2);
+      expect(String(errors[0]![0])).toMatch(/viewer/i);
+      expect(String(errors[1]![0])).toMatch(/device "d1"/);
+    });
+
+    it('reports malformed viewer messages as errors', async () => {
+      const { server, client } = await setup();
+      const errors: unknown[] = [];
+      server.on('error', (e) => errors.push(e));
+      client.send(JSON.stringify({ v: 99, type: 'subscribe' }));
+      expect(errors).toHaveLength(1);
+      expect((errors[0] as Error).name).toBe('InvalidViewerMessageError');
+    });
   });
 });

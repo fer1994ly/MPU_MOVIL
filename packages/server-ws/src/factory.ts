@@ -1,5 +1,5 @@
-import { PoseServer } from './app/pose-server';
-import { WsServerTransport } from './adapters/ws-server-transport';
+import { PoseServer } from '@mpu-movil/server';
+import { WsServerTransport } from './ws-server-transport';
 
 export interface PoseServerOptions {
   /** TCP port to listen on (0 = ephemeral; read it back with `server.port`). */

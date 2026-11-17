@@ -99,8 +99,8 @@ class MemoryClientTransport implements ClientTransport {
       for (const cb of [...this.messageCbs]) cb(data);
     });
     this.connection = connection;
+    this.server.accept(this, connection); // before 'open', so data sent from an open listener arrives
     this.emit('open');
-    this.server.accept(this, connection);
   }
 
   send(data: WireData): void {

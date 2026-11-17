@@ -88,4 +88,17 @@ describe('InMemoryTransportHub', () => {
     conns[0]!.send('after-close');
     expect(got).toEqual(['to-client', new Uint8Array([9])]);
   });
+
+  it('delivers data sent from an open listener', async () => {
+    const hub = new InMemoryTransportHub();
+    const got: WireData[] = [];
+    hub.server.onConnection((c) => c.onMessage((d) => got.push(d)));
+    await hub.server.listen();
+    const client = hub.createClientTransport();
+    client.onStatus((s) => {
+      if (s === 'open') client.send('hello');
+    });
+    await client.connect();
+    expect(got).toEqual(['hello']);
+  });
 });

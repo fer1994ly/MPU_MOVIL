@@ -1,6 +1,12 @@
 import { networkInterfaces } from 'node:os';
 import WebSocket from 'ws';
-import { angleBetween, type Quaternion } from '@mpu-movil/core';
+import {
+  VIEWER_PROTOCOL_VERSION,
+  angleBetween,
+  decodeViewerMessage,
+  encodeViewerMessage,
+  type Quaternion,
+} from '@mpu-movil/core';
 import {
   hold,
   simulateDeviceMotion,
@@ -55,16 +61,18 @@ const waitFor = async (cond: () => boolean, ms: number, what: string): Promise<v
  * phone, so poses are kept per device: devices already streaming before `bindNewDevice()` (a real
  * phone on the LAN, say) are ignored, and the page under test is the first new device after Start.
  */
-export async function connectViewer(url = 'ws://localhost:8081/viewer') {
+export async function connectViewer(url = 'ws://localhost:8080/pose') {
   const ws = new WebSocket(url);
   const latest = new Map<string, { q: Quaternion; n: number }>();
   let count = 0;
   ws.on('message', (data) => {
-    const msg = JSON.parse(String(data)) as { deviceId: string; q: [number, number, number, number] };
+    const msg = decodeViewerMessage(String(data));
+    if (msg.type !== 'pose') return;
     const [x, y, z, w] = msg.q;
     latest.set(msg.deviceId, { q: { x, y, z, w }, n: ++count });
   });
   await new Promise((resolve, reject) => ws.once('open', resolve).once('error', reject));
+  ws.send(encodeViewerMessage({ v: VIEWER_PROTOCOL_VERSION, type: 'subscribe' }));
   const before = new Set<string>();
   let device: string | undefined;
   let mark = 0;

@@ -4,7 +4,7 @@ A TypeScript library that streams a phone's **rotation** from a mobile browser t
 
 ## Architecture
 
-Hexagonal (ports and adapters). `core` holds the domain, math and ports; `client` and `server` are applications with their own adapters.
+Hexagonal (ports and adapters). `core` holds the domain, math and ports; `client` and `server` are applications that depend only on ports. Transports are separate adapters: `server-ws` (Node `ws`) for the server side, `WebSocketClientTransport` for the browser.
 
 ```
                         @mpu-movil/core  (zero runtime deps)
@@ -15,15 +15,16 @@ Hexagonal (ports and adapters). `core` holds the domain, math and ports; `client
         protocol: PoseFrame + validation     codecs: JsonCodec, BinaryCodec
                  ^                                        ^
                  |                                        |
-   @mpu-movil/client (browser)                 @mpu-movil/server (Node, dep: ws)
-   app:      PoseTracker                       app:      PoseServer, DeviceSession
+   @mpu-movil/client (browser)                 @mpu-movil/server (no transport deps)
+   app:      PoseTracker, PoseViewer           app:      PoseServer (+ viewer relay), DeviceSession
    adapters: DeviceMotionProvider              domain:   Pose (read-model)
-             GenericSensorProvider             adapters: WsServerTransport
-             MadgwickFilter                              InMemoryTransportHub
-             ComplementaryFilter
-             WebSocketClientTransport
+             GenericSensorProvider             adapters: InMemoryTransportHub
+             MadgwickFilter                                   ^
+             ComplementaryFilter               @mpu-movil/server-ws (Node, dep: ws)
+             WebSocketClientTransport          adapters: WsServerTransport, createPoseServer
 
-   phone: sensors -> filter -> PoseFrame --codec--> WebSocket --> PoseServer -> Pose
+   phone: sensors -> filter -> PoseFrame --codec--> transport --> PoseServer -> Pose
+   PC:    PoseViewer <-- viewer messages <-- transport <-- PoseServer (relays to subscribed viewers)
 ```
 
 ## Quick start
@@ -40,7 +41,7 @@ npm start -w @mpu-movil/example-node-server      # ws://0.0.0.0:8080/pose
 ```
 
 ```ts
-import { createPoseServer } from '@mpu-movil/server';
+import { createPoseServer } from '@mpu-movil/server-ws';
 
 const server = createPoseServer({ port: 8080, path: '/pose', smoothing: 0.2 });
 server.on('pose', (pose) => console.log(pose.deviceId, pose.euler.yaw, pose.forward));
@@ -66,29 +67,48 @@ tracker.on('pose', ({ orientation }) => { /* local preview */ });
 tracker.calibrate(); // report orientation relative to "now"
 ```
 
+On the PC, mirror every phone through the same server endpoint:
+
+```ts
+import { createBrowserViewer } from '@mpu-movil/client';
+
+const viewer = createBrowserViewer({ url: 'wss://my-host/pose' });
+viewer.on('pose', ({ deviceId, orientation, euler }) => { /* render */ });
+await viewer.start(); // sends a viewer `subscribe`, again after every reconnect
+```
+
 ## API overview
 
 Client (`@mpu-movil/client`)
 
 | Name | Purpose |
 | --- | --- |
-| `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`, `deviceMotionConvention`, `smoothing`. |
+| `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url` or `transport` (any `ClientTransport`, which takes precedence), `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`, `deviceMotionConvention`, `smoothing`. |
+| `createBrowserViewer({ url } \| { transport })` | Builds a `PoseViewer` over a WebSocket or a custom transport. |
+| `PoseViewer` | Display side: `start()` subscribes, `stop()`, `devices()`, `getDevice(id)`, `on('pose' \| 'disconnect' \| 'status' \| 'error')`. Poses carry `deviceId, seq, t, orientation, euler` (degrees). |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
 | `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. `DeviceMotionProvider({ convention })` normalises iOS WebKit's axis order and sign (`'auto'` default, `'ios'`, `'w3c'`). |
 | `SmoothingSensorProvider` | Wraps any `SensorProvider`: low-pass filters accel and gyro, detects rest, learns the gyro offset and holds the pose still while the phone does not move. Used by `createBrowserTracker` by default (`smoothing: false` to disable, or pass options to tune it). |
 | `WebSocketClientTransport` | Reconnecting `ClientTransport`. |
 
-Server (`@mpu-movil/server`)
+Server (`@mpu-movil/server`, transport-agnostic)
+
+| Name | Purpose |
+| --- | --- |
+| `PoseServer({ transport, codec, smoothing? })` | Use case. `on('connect' \| 'pose' \| 'disconnect' \| 'error')`, `getSession(id)`, `sessions()`, `start()`, `stop()`. `codec` is a `FrameCodec` or `'auto'` (text is JSON, bytes are binary). Connections that send a viewer `subscribe` receive every pose and device disconnect. |
+| `Pose` | Immutable, computed once per frame: `deviceId, seq, t, quaternion, euler (deg), eulerRad, forward, up, right, deltaRotationDeg, angularVelocityDegPerSec, relativeTo(ref)`. |
+| `DeviceSession` | Last pose, `smoothing`, `interpolateAt(t)`, `setReference()` / `clearReference()` (server-side calibration). Frames with `seq <= last` are dropped. |
+| `InMemoryTransportHub` | Linked client and server transports for tests and simulations. |
+
+WebSocket server adapter (`@mpu-movil/server-ws`)
 
 | Name | Purpose |
 | --- | --- |
 | `createPoseServer({ port, path?, host?, smoothing? })` | `PoseServer` over `ws` with automatic JSON/binary decoding. Call `await server.start()`; `server.port` is the bound port. |
-| `PoseServer({ transport, codec, smoothing? })` | Use case. `on('connect' \| 'pose' \| 'disconnect' \| 'error')`, `getSession(id)`, `sessions()`, `start()`, `stop()`. `codec` is a `FrameCodec` or `'auto'` (text is JSON, bytes are binary). |
-| `Pose` | Immutable, computed once per frame: `deviceId, seq, t, quaternion, euler (deg), eulerRad, forward, up, right, deltaRotationDeg, angularVelocityDegPerSec, relativeTo(ref)`. |
-| `DeviceSession` | Last pose, `smoothing`, `interpolateAt(t)`, `setReference()` / `clearReference()` (server-side calibration). Frames with `seq <= last` are dropped. |
 | `WsServerTransport({ port } \| { server }, path?)` | `ServerTransport` over `ws`. |
-| `InMemoryTransportHub` | Linked client and server transports for tests and simulations. |
+
+**Breaking change:** `createPoseServer` and `WsServerTransport` moved from `@mpu-movil/server` to `@mpu-movil/server-ws`; `@mpu-movil/server` no longer depends on `ws`.
 
 Invalid frames raise the `error` event; the connection stays open. Each connection carries one `deviceId`, bound on its first valid frame.
 
@@ -116,12 +136,13 @@ new PoseTracker({ provider: new MyProvider(), filter: new MyFilter(),
                   codec, transport, deviceId: 'my-device' });
 ```
 
-Custom transports implement `ClientTransport` (client) or `ServerTransport` / `ServerConnection` (server); custom wire formats implement `FrameCodec` (`encode`, and a `decode` that throws `InvalidFrameError` on bad input).
+Custom transports implement `ClientTransport` (client: `connect`, `send`, `close`, `onStatus`, `onMessage`) or `ServerTransport` / `ServerConnection` (server: each connection has `send`, `onMessage`, `onClose`); custom wire formats implement `FrameCodec` (`encode`, and a `decode` that throws `InvalidFrameError` on bad input).
 
 ## Coordinate frames and units
 
 - **World frame:** right-handed, **Z up**. Yaw is zero at the orientation the filter started in (gyro-relative, no compass).
 - **Device frame** (W3C convention): +X right of the screen, +Y towards the top edge, +Z out of the screen.
+- **Viewer protocol** (`VIEWER_PROTOCOL_VERSION = 1`): JSON text messages with a `type` field, `subscribe` (viewer to server), `pose` and `disconnect` (server to viewer); validated by `decodeViewerMessage`.
 - **Protocol version** is `2` (`PROTOCOL_VERSION`). Both codecs reject any frame with a different version (for example legacy v1 frames that carried motion fields) with an error naming the expected and received versions; upgrade clients and servers together.
 - **Quaternions** are `[x, y, z, w]` on the wire and `{ x, y, z, w }` in code, rotating device vectors into the world frame.
 - **Euler:** intrinsic Z-Y'-X'' (yaw, pitch, roll). `pose.euler` is in **degrees**, `pose.eulerRad` in radians. Counter-clockwise yaw seen from above is positive.
@@ -146,7 +167,7 @@ npm run typecheck
 npm run build
 ```
 
-End-to-end (`npm run test:e2e`, builds first) runs the real demo page and Node server with a simulated phone: synthetic `devicemotion` events, laid out exactly as each platform reports them, are compared with the ground-truth orientation that reaches the viewer relay (tolerance 4°).
+End-to-end (`npm run test:e2e`, builds first) runs the real demo page and Node server with a simulated phone: synthetic `devicemotion` events, laid out exactly as each platform reports them, are compared with the ground-truth orientation that reaches a subscribed viewer (tolerance 4°).
 
 | Project | Browser |
 | --- | --- |

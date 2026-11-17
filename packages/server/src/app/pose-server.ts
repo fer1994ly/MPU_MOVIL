@@ -1,6 +1,9 @@
 import {
   BinaryCodec,
   JsonCodec,
+  VIEWER_PROTOCOL_VERSION,
+  encodeViewerMessage,
+  peekViewerMessage,
   type FrameCodec,
   type PoseFrame,
   type ServerConnection,
@@ -43,7 +46,9 @@ class AutoCodec implements FrameCodec {
  * Application use case: accepts connections from a ServerTransport, decodes frames and
  * maintains one DeviceSession per device, emitting ready-to-use Poses. Depends only on ports.
  *
- * Each connection carries a single deviceId, bound on its first valid frame.
+ * Each connection carries a single deviceId, bound on its first valid frame. A connection that
+ * sends a viewer `subscribe` message instead becomes a viewer: it receives every processed pose
+ * and device disconnect as viewer messages, and may not send frames.
  */
 export class PoseServer {
   private readonly codec: FrameCodec;
@@ -51,6 +56,7 @@ export class PoseServer {
   private readonly deviceSessions = new Map<string, DeviceSession>();
   private readonly bound = new Map<string, string>(); // connection id -> device id
   private readonly open = new Map<string, () => void>(); // connection id -> teardown
+  private readonly viewers = new Map<string, ServerConnection>(); // connection id -> viewer
   private readonly listeners: { [K in keyof Events]: Set<Events[K]> } = {
     connect: new Set(),
     pose: new Set(),
@@ -97,10 +103,14 @@ export class PoseServer {
       offMessage();
       offClose();
       this.open.delete(connection.id);
+      this.viewers.delete(connection.id);
       const deviceId = this.bound.get(connection.id);
       this.bound.delete(connection.id);
       const session = deviceId === undefined ? undefined : this.deviceSessions.get(deviceId);
-      if (deviceId !== undefined && session) this.emit('disconnect', deviceId, session);
+      if (deviceId !== undefined && session) {
+        this.broadcast(encodeViewerMessage({ v: VIEWER_PROTOCOL_VERSION, type: 'disconnect', deviceId }));
+        this.emit('disconnect', deviceId, session);
+      }
     });
     this.open.set(connection.id, () => {
       offMessage();
@@ -109,6 +119,11 @@ export class PoseServer {
   }
 
   private handleMessage(connection: ServerConnection, data: WireData): void {
+    if (this.handleViewerMessage(connection, data)) return;
+    if (this.viewers.has(connection.id)) {
+      this.emit('error', new Error(`Connection ${connection.id} is a viewer and cannot send pose frames`), connection.id);
+      return;
+    }
     let frame: PoseFrame;
     try {
       frame = this.codec.decode(data);
@@ -137,7 +152,53 @@ export class PoseServer {
       this.emit('connect', frame.deviceId, session);
     }
     const pose = session.update(frame);
-    if (pose) this.emit('pose', pose, session);
+    if (!pose) return;
+    if (this.viewers.size > 0) {
+      const { x, y, z, w } = pose.quaternion;
+      this.broadcast(
+        encodeViewerMessage({
+          v: VIEWER_PROTOCOL_VERSION,
+          type: 'pose',
+          deviceId: pose.deviceId,
+          seq: pose.seq,
+          t: pose.t,
+          q: [x, y, z, w],
+          euler: { yaw: pose.euler.yaw, pitch: pose.euler.pitch, roll: pose.euler.roll },
+        }),
+      );
+    }
+    this.emit('pose', pose, session);
+  }
+
+  /** Handles viewer protocol messages. Returns true when `data` was one (valid or not). */
+  private handleViewerMessage(connection: ServerConnection, data: WireData): boolean {
+    let message;
+    try {
+      message = peekViewerMessage(data);
+    } catch (error) {
+      this.emit('error', error, connection.id);
+      return true;
+    }
+    if (!message) return false;
+    const boundId = this.bound.get(connection.id);
+    if (message.type !== 'subscribe') {
+      this.emit('error', new Error(`Connection ${connection.id} sent a server-only viewer message "${message.type}"`), connection.id);
+    } else if (boundId !== undefined) {
+      this.emit('error', new Error(`Connection ${connection.id} is bound to device "${boundId}" and cannot subscribe as a viewer`), connection.id);
+    } else {
+      this.viewers.set(connection.id, connection);
+    }
+    return true;
+  }
+
+  private broadcast(data: WireData): void {
+    for (const viewer of [...this.viewers.values()]) {
+      try {
+        viewer.send(data);
+      } catch (error) {
+        this.emit('error', error, viewer.id);
+      }
+    }
   }
 
   private emit<K extends keyof Events>(event: K, ...args: Parameters<Events[K]>): void {

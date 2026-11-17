@@ -2,13 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * End-to-end: the real demo page (Vite, HTTPS) in an emulated phone browser streams poses to the real
- * Node server; the test listens on the viewer relay and compares them with the simulated ground truth.
+ * Node server; the test subscribes as a viewer and compares them with the simulated ground truth.
  * Run `npm run test:e2e` (builds first, because the Node server imports the packages' dist).
  */
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
-  workers: 1, // both projects share the same servers and viewer relay
+  workers: 1, // both projects share the same servers
   reporter: [['list']],
   use: { ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
   projects: [
@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm start -w @mpu-movil/example-node-server',
-      port: 8081,
+      port: 8080,
       reuseExistingServer: !process.env.CI,
     },
     {
