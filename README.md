@@ -72,10 +72,11 @@ Client (`@mpu-movil/client`)
 
 | Name | Purpose |
 | --- | --- |
-| `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`, `deviceMotionConvention`. |
+| `createBrowserTracker(options)` | Wires provider, Madgwick filter, codec and WebSocket. Options: `url`, `deviceId`, `provider`, `filter`, `codec`, `sendRateHz`, `deviceMotionConvention`, `smoothing`. |
 | `PoseTracker` | `start()`, `stop()`, `calibrate()`, `on('pose' \| 'status' \| 'error')`. Depends only on ports. |
 | `MadgwickFilter`, `ComplementaryFilter` | `OrientationFilter` implementations. |
 | `DeviceMotionProvider`, `GenericSensorProvider` | Browser `SensorProvider` adapters. `DeviceMotionProvider({ convention })` normalises iOS WebKit's axis order and sign (`'auto'` default, `'ios'`, `'w3c'`). |
+| `SmoothingSensorProvider` | Wraps any `SensorProvider`: low-pass filters accel and gyro, detects rest, learns the gyro offset and holds the pose still while the phone does not move. Used by `createBrowserTracker` by default (`smoothing: false` to disable, or pass options to tune it). |
 | `WebSocketClientTransport` | Reconnecting `ClientTransport`. |
 
 Server (`@mpu-movil/server`)
@@ -132,6 +133,7 @@ Custom transports implement `ClientTransport` (client) or `ServerTransport` / `S
 - **Rotation only.** The library reports orientation, not position or displacement: double-integrating a phone IMU drifts within seconds, so it is deliberately not offered. The accelerometer is used only as the gravity reference for the orientation filters.
 - **Yaw drifts.** Without a magnetometer, heading comes from gyro integration only and slowly drifts. Pitch and roll are anchored by gravity and stay stable. Use calibrate to re-zero.
 - **HTTPS is required on mobile.** Sensor APIs only work in secure contexts, and an HTTPS page can only open `wss://` sockets (hence the Vite proxy in the demo).
+- **Smoothing has a dead band.** To keep a resting phone perfectly still, `createBrowserTracker` treats rotation slower than about 3°/s that starts from rest as rest. Tune `smoothing: { stillGyroThreshold }` (rad/s) or pass `smoothing: false`.
 - **iOS reports `devicemotion` differently.** WebKit forwards CoreMotion unchanged: `accelerationIncludingGravity` has the opposite sign to the spec, and `rotationRate.alpha/beta/gamma` are the rates about device X/Y/Z (the spec uses Z/X/Y). `DeviceMotionProvider` detects iPhone/iPad (including iPadOS desktop mode) and normalises this; pass `deviceMotionConvention: 'w3c'` if a future iOS release follows the spec.
 - **iOS needs a user gesture.** `DeviceMotionEvent.requestPermission()` must be called from a tap handler; call `tracker.start()` from a click.
 - Frames are dropped, not queued, while the connection is down.

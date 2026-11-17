@@ -91,3 +91,55 @@ export function simulateDeviceMotion(
   }
   return { events, truth };
 }
+
+export interface ImuNoise {
+  /** Constant gyro offset, rad/s (what a real, imperfectly calibrated gyro reports at rest). */
+  gyroBias?: Vector3;
+  /** Gyro white-noise standard deviation, rad/s. */
+  gyroNoise?: number;
+  /** Accelerometer white-noise standard deviation, m/s^2. */
+  accelNoise?: number;
+  /** PRNG seed, so runs are reproducible. */
+  seed?: number;
+}
+
+/** Deterministic PRNG (mulberry32) with a Box-Muller normal sampler. */
+function gaussian(seed: number): () => number {
+  let s = seed >>> 0;
+  const uniform = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(uniform() || 1e-12)) * Math.cos(2 * Math.PI * uniform());
+}
+
+/**
+ * Plays `segments` like `simulateDeviceMotion`, but returns W3C-frame `ImuSample`s (gyro rad/s,
+ * accel m/s^2) with optional sensor bias and noise, plus the true orientation after each sample.
+ */
+export function simulateNoisyImu(
+  segments: MotionSegment[],
+  { gyroBias = { x: 0, y: 0, z: 0 }, gyroNoise = 0, accelNoise = 0, seed = 1 }: ImuNoise = {},
+  { hz = 60, startMs = 1000 }: { hz?: number; startMs?: number } = {},
+): { samples: { t: number; gyro: Vector3; accel: Vector3 }[]; truth: Quaternion[] } {
+  const n = gaussian(seed);
+  const { events, truth } = simulateDeviceMotion(segments, 'w3c', { hz, startMs });
+  const DEG = Math.PI / 180;
+  const samples = events.map((e) => {
+    const r = e.rotationRate;
+    const a = e.accelerationIncludingGravity;
+    return {
+      t: e.timeStamp,
+      gyro: {
+        x: r.beta * DEG + gyroBias.x + gyroNoise * n(),
+        y: r.gamma * DEG + gyroBias.y + gyroNoise * n(),
+        z: r.alpha * DEG + gyroBias.z + gyroNoise * n(),
+      },
+      accel: { x: a.x + accelNoise * n(), y: a.y + accelNoise * n(), z: a.z + accelNoise * n() },
+    };
+  });
+  return { samples, truth };
+}

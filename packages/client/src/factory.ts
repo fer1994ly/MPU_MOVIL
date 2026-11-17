@@ -7,6 +7,8 @@ import {
   GenericSensorProvider,
   isDeviceMotionSupported,
   isGenericSensorSupported,
+  SmoothingSensorProvider,
+  type SensorSmoothingOptions,
 } from './providers';
 import { WebSocketClientTransport, type WebSocketConstructor } from './transport/websocket-client-transport';
 
@@ -33,6 +35,12 @@ export interface BrowserTrackerOptions {
    * the W3C layout elsewhere.
    */
   deviceMotionConvention?: DeviceMotionConvention;
+  /**
+   * Smooths sensor readings before fusion: low-pass filtering plus rest detection that learns the
+   * gyro offset and holds the pose still while the phone does not move. On by default; pass options
+   * to tune it, or `false` for raw readings.
+   */
+  smoothing?: SensorSmoothingOptions | false;
   /** Sensor sampling frequency in Hz for the Generic Sensor API. Default 60. */
   sensorFrequencyHz?: number;
   /** WebSocket constructor override (tests, non-browser runtimes). Default `globalThis.WebSocket`. */
@@ -64,7 +72,11 @@ const randomId = (): string => {
 /** Builds a `PoseTracker` wired with browser defaults: sensors -> filter -> codec -> WebSocket. */
 export function createBrowserTracker(options: BrowserTrackerOptions): PoseTracker {
   const choice = options.provider ?? 'auto';
-  const provider = typeof choice === 'string' ? resolveProvider(choice, options.sensorFrequencyHz, globalThis, options.deviceMotionConvention) : choice;
+  const sensors =
+    typeof choice === 'string'
+      ? resolveProvider(choice, options.sensorFrequencyHz, globalThis, options.deviceMotionConvention)
+      : choice;
+  const provider = options.smoothing === false ? sensors : new SmoothingSensorProvider(sensors, options.smoothing);
   return new PoseTracker({
     provider,
     filter: options.filter === 'complementary' ? new ComplementaryFilter() : new MadgwickFilter(),

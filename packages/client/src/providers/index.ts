@@ -15,3 +15,4 @@ export {
   type PermissionsLike,
 } from './generic-sensor-provider';
 export { isDeviceMotionSupported, isGenericSensorSupported } from './support';
+export { SmoothingSensorProvider, type SensorSmoothingOptions } from './smoothing-sensor-provider';
