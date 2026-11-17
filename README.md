@@ -144,4 +144,14 @@ npm run typecheck
 npm run build
 ```
 
+End-to-end (`npm run test:e2e`, builds first) runs the real demo page and Node server with a simulated phone: synthetic `devicemotion` events, laid out exactly as each platform reports them, are compared with the ground-truth orientation that reaches the viewer relay (tolerance 4°).
+
+| Project | Browser |
+| --- | --- |
+| `iphone-safari` | Playwright WebKit with an iPhone profile |
+| `android-chrome` | Playwright Chromium with an Android profile |
+| `iphone-simulator` | Real Mobile Safari in the Xcode iOS Simulator via `safaridriver` (macOS; boot an iPhone Simulator first or set `SIM_UDID`; skipped otherwise) |
+
+Install the browsers once with `npx playwright install webkit chromium`. The page must be opened through a LAN address (localhost is the PC viewer), so the Mac needs a non-loopback IPv4 address. The Simulator has no motion sensors, which is why the events are injected. Other phones streaming to the same server are ignored: each check follows only the device the test started.
+
 Strict TDD, TypeScript strict, ESM. Server runtime deps are limited to `@mpu-movil/core` and `ws`.

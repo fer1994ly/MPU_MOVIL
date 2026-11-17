@@ -1,7 +1,7 @@
 # Feature: ios-devicemotion-accuracy
 
 Objective: make iPhone orientation tracking as accurate as Android, proven end to end on this Mac by simulating an iPhone.
-Branch: `fix/ios-devicemotion-axes`. Delivery: ask-on-risk. Test runners: vitest (`npm test`), Playwright (`npm run test:e2e`).
+Branch: `fix/ios-devicemotion-axes`. Delivery: ask-on-risk → user chose single PR (push branch, one PR into main). Test runners: vitest (`npm test`), Playwright (`npm run test:e2e`).
 
 ## Specs
 
@@ -14,9 +14,9 @@ Branch: `fix/ios-devicemotion-axes`. Delivery: ask-on-risk. Test runners: vitest
 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S2 | inline (one understood change; no writer trigger) | done | RED: iOS simulation 113.6° off vs Android passing; GREEN: 193/193 vitest, typecheck clean. Commit: _pending_ |
-| T2 | S1 | inline (depends on T1; no writer trigger) | in progress | Commit: _pending_ |
-| T3 | S3 | inline | pending | Push after the user picks a target |
+| T1 | S2 | inline (one understood change; no writer trigger) | done | RED: iOS simulation 113.6° off vs Android passing; GREEN: 194/194 vitest, typecheck clean. Commit `b4c9f12`; RDD assess: medium, `under_budget` (pending in slice) |
+| T2 | S1, S2 | inline (depends on T1; no writer trigger) | done | Real iOS Simulator Safari 18.4: before fix 180/155.3/178.6/111.8/108.1°, after fix ≤ 0.08° (2/2 runs). Android Chromium ≤ 0.15° (3/3 + 2/2 runs). Playwright WebKit project not run: browser download stalled twice at 81 MB. Risk: item 5 (new devDependency) → independent verifier ran (L10). Commit: see L11 |
+| T3 | S3 | inline | pending | User choice (2026-11-17): "Push branch, one PR" |
 
 Forecast: about 470 authored changed lines (T1 ≈ 300 incl. tests and simulator, T2 ≈ 170) → over 400 → ask-on-risk applies at publish time.
 
@@ -28,3 +28,8 @@ Forecast: about 470 authored changed lines (T1 ≈ 300 incl. tests and simulator
 - **L4** Root cause (verified in WebKit main): `WebCoreMotionManager.mm` passes CoreMotion values unchanged — `totalAccel.x * kGravity` (no negation; flat screen-up reads z = −9.81, the spec says +9.81) and `rad2deg(rotationRate.x), rad2deg(rotationRate.y), rad2deg(rotationRate.z)` into `DeviceMotionData::RotationRate::create(alpha, beta, gamma)`. So on iOS alpha/beta/gamma are the X/Y/Z rates, while the spec (and Android) uses Z/X/Y. `DeviceMotionProvider` assumed the spec: on iPhone the gyro axes were permuted and gravity was inverted, so Madgwick fought the accelerometer. Android uses `GenericSensorProvider` (spec-correct), which is why it looked fine.
 - **L5** Fix: `DeviceMotionProvider` gains `convention: 'auto' | 'w3c' | 'ios'`. `'auto'` picks `'ios'` on iPhone/iPad/iPod (including iPadOS desktop mode: Mac UA with touch); every iOS browser is WebKit. `createBrowserTracker` forwards `deviceMotionConvention`.
 - **L6** Engram mirror `odd/ios-devicemotion-accuracy/tasks`: pending (Engram not installed on this machine).
+- **L7** (2026-11-17, user): "you need to us vscode as you are in a mac and test it yourself" — read as Xcode's iOS Simulator (Xcode 16.4, iPhone 16 Pro, iOS 18.4). Added the `iphone-simulator` E2E project: real Mobile Safari driven by `safaridriver`; motion events injected (the Simulator has no sensors), the iOS permission prompt is answered by stubbing `DeviceMotionEvent.requestPermission`.
+- **L8** Simulator findings: safaridriver's Element Click never reaches page listeners on the iOS Simulator, so the test taps in-page; and it must wait for the demo script to attach handlers (URL field filled) or the tap is lost.
+- **L9** Before/after on the real Simulator, per step (flat, tilt 60°, roll 45°, turn 90°, tilt back 30°): main = 180 / 155.28 / 178.61 / 111.82 / 108.07°; fix = 0 / 0.08 / 0.08 / 0.02 / 0.06°. Android control (Chromium, W3C): 0 / 0.03 / 0.06 / 0.18 / 0.08°.
+- **L10** Independent verifier (Risk item 5): S2 met; S1 blocked by an E2E harness flaw: the viewer relay broadcasts every phone, and a real phone (192.168.1.34) streaming at the same time made android-chrome fail 3/3. Fixed: the viewer keeps poses per device, ignores devices already streaming before Start (after a 1 s listen), and each check waits for a pose newer than its slice. Also pinned `@playwright/test` to exact `1.56.1` and documented `npx playwright install webkit chromium`. Re-run with the real phone still streaming: iphone-simulator 2/2, android-chrome 3/3 + 2/2 pass. Not fixed (advisory): the `'ios'` mapping is not tied to an iOS version; the `'w3c'` override is documented.
+- **L11** T2 committed as the work-unit commit after these checks.

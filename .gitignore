@@ -3,3 +3,5 @@ dist
 coverage
 *.tsbuildinfo
 .atl/
+test-results
+playwright-report

@@ -9,5 +9,5 @@
       "@mpu-movil/server": ["packages/server/src/index.ts"]
     }
   },
-  "include": ["packages/*/src", "packages/*/test", "examples/*/src"]
+  "include": ["packages/*/src", "packages/*/test", "examples/*/src", "e2e", "playwright.config.ts"]
 }
