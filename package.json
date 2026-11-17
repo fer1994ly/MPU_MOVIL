@@ -10,7 +10,10 @@
     "build": "npm run build -w @mpu-movil/core && npm run build --workspaces --if-present",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test",
+    "test:e2e:supabase": "npm run supabase:start && eval \"$(node scripts/supabase-local-env.mjs)\" && export SUPABASE_URL SUPABASE_ANON_KEY && npm run test:e2e -- --project=react-iphone --project=react-android --project=iphone-simulator-react",
+    "supabase:start": "npx -y supabase@2.122.1 start -x gotrue,postgrest,studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit",
+    "supabase:stop": "npx -y supabase@2.122.1 stop"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
