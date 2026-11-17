@@ -1,0 +1,32 @@
+{
+  "name": "@mpu-movil/supabase",
+  "version": "0.0.0",
+  "description": "Supabase Realtime client and server transports for @mpu-movil.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@mpu-movil/core": "*"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "sideEffects": false,
+  "devDependencies": {
+    "@mpu-movil/client": "*",
+    "@mpu-movil/server": "*",
+    "@supabase/supabase-js": "^2.119.0"
+  }
+}
