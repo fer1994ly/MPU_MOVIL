@@ -1,6 +1,6 @@
 {
   "name": "@mpu-movil/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "React hooks for the @mpu-movil client: phone tracker and PC viewer.",
   "type": "module",
   "main": "./dist/index.js",
@@ -18,8 +18,8 @@
     "build": "tsup"
   },
   "dependencies": {
-    "@mpu-movil/client": "*",
-    "@mpu-movil/core": "*"
+    "@mpu-movil/client": "^0.1.0",
+    "@mpu-movil/core": "^0.1.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"
@@ -33,5 +33,9 @@
     "@types/react-dom": "^19.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
-  }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
 }

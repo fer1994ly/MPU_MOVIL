@@ -1,6 +1,6 @@
 {
   "name": "@mpu-movil/server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -17,8 +17,12 @@
     "build": "tsup"
   },
   "dependencies": {
-    "@mpu-movil/core": "*"
+    "@mpu-movil/core": "^0.1.0"
   },
   "sideEffects": false,
-  "description": "Transport-agnostic pose server: device sessions, smoothing, calibration and viewer relay."
+  "description": "Transport-agnostic pose server: device sessions, smoothing, calibration and viewer relay.",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
 }
